@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .models import Export, Imported, Project, State
+from .models import Calculation, CheckReport, Export, Imported, Project, State
 from .sessions import WorkSession
 
 DEFAULT_URL = "https://api.cad.soheil-dev.ir"
@@ -301,17 +301,22 @@ class Client:
         return self._work("add", project_id, timeout, what=what, **options)
 
     def calculate(self, project_id: str, id: str | None = None, inputs: dict[str, Any] | None = None, *,
-                  timeout: float | None = None, **options: Any) -> dict[str, Any]:
+                  timeout: float | None = None, **options: Any) -> Calculation:
         """Runs a calculator and stores it with the project. Inputs may carry units ("1.5 kN").
 
-        Options: save_as, again. Always report `failed_checks`, `warnings` and `unconfirmed`.
+        Options: save_as, again. Read `verdict`: "fail", or "incomplete" (not a pass: say what is in
+        `not_checked`). `ok` only says that it ran. Report `warnings` and `unconfirmed` too.
         """
-        return self._work("calculate", project_id, timeout, id=id, inputs=inputs, **options)
+        return self._work("calculate", project_id, timeout, id=id, inputs=inputs, **options)  # type: ignore[return-value]
 
     def check_model(self, project_id: str, what: str = "model", *, timeout: float | None = None,
-                    **options: Any) -> dict[str, Any]:
-        """Checks the model (assertions, limits, ...). A `verdict` other than PASS is not a pass."""
-        return self._work("check_model", project_id, timeout, what=what, **options)
+                    **options: Any) -> CheckReport:
+        """Checks the model (assertions, limits, ...). A `verdict` other than PASS is not a pass.
+
+        The answer is a CheckReport for what="model"; other kinds have their own fields.
+        Calculations stored with the project are judged too.
+        """
+        return self._work("check_model", project_id, timeout, what=what, **options)  # type: ignore[return-value]
 
     def make(self, project_id: str, what: str, *, timeout: float | None = None,
              **options: Any) -> dict[str, Any]:

@@ -2,7 +2,7 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { CadDocument, Export, ExportFormat, Feature, Geometry, Imported, LiveEvent, Op, Project, RenderOptions, State, Value, View } from "./types.js";
+import type { CadDocument, Calculation, CheckReport, Export, ExportFormat, Feature, Geometry, Imported, LiveEvent, Op, Project, RenderOptions, State, Value, View } from "./types.js";
 
 export type * from "./types.js";
 
@@ -380,16 +380,21 @@ export class CadClient {
 
   /**
    * Runs a calculator and stores it with the project; inputs may carry units ("1.5 kN").
-   * Always report `failed_checks`, `warnings` and `unconfirmed`.
+   * Read `verdict`: "fail", or "incomplete" (not a pass: say what is in `not_checked`).
+   * `ok` only says that it ran. Report `warnings` and `unconfirmed` too.
    */
   calculate(projectId: string, id: string, inputs: Record<string, unknown>,
-    options: { save_as?: string } = {}): Promise<Record<string, unknown>> {
-    return this.callUntilDone("calculate", { project_id: projectId, id, inputs, ...options });
+    options: { save_as?: string } = {}): Promise<Calculation> {
+    return this.callUntilDone("calculate", { project_id: projectId, id, inputs, ...options }) as Promise<unknown> as Promise<Calculation>;
   }
 
-  /** Checks the model (assertions, limits, ...). A `verdict` other than PASS is not a pass. */
-  checkModel(projectId: string, options: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-    return this.callUntilDone("check_model", { project_id: projectId, ...options });
+  /**
+   * Checks the model (assertions, limits, ...). A `verdict` other than PASS is not a pass.
+   * Calculations stored with the project are judged too. The answer is a `CheckReport` for
+   * the model check; other kinds (`what`) have their own fields.
+   */
+  checkModel(projectId: string, options: Record<string, unknown> = {}): Promise<CheckReport> {
+    return this.callUntilDone("check_model", { project_id: projectId, ...options }) as Promise<unknown> as Promise<CheckReport>;
   }
 
   /** Draws or lists from the model: "drawing", "flat_pattern", "bom", "harness" or "mould". */

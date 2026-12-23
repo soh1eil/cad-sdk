@@ -142,3 +142,41 @@ export type LiveEvent =
   | (State & { type: "state"; by: Author })
   | { type: "activity"; agent: string; tool: string; summary: string; at: number }
   | { type: "presence"; agents: Array<{ name: string; last_seen: number }> };
+
+export interface CalculationCheck {
+  name: string;
+  /** False both for a failed check and for one that did not run: read `status`. */
+  ok: boolean;
+  value: number | null;
+  limit: number | null;
+  safety_factor: number | null;
+  /** "not_checked" when the check did not run; `reason` says why. */
+  status?: string;
+  reason?: string;
+}
+
+/** What `calculate` answers (the fields a caller has to read). */
+export interface Calculation {
+  /** The calculator ran. It does NOT mean that the part passed: read `verdict`. */
+  ok: boolean;
+  /** "incomplete" is not a pass. */
+  verdict: "pass" | "fail" | "incomplete";
+  not_checked: string[];
+  checks: CalculationCheck[];
+  failed_checks: number;
+  results: Record<string, unknown>;
+  warnings: string[];
+  assumptions: string[];
+  unconfirmed: string[];
+}
+
+/** What `checkModel` answers for the model check. */
+export interface CheckReport {
+  /** "PARTIAL" means something was not checked: not a pass. */
+  verdict: "PASS" | "PARTIAL" | "FAIL";
+  summary: string;
+  checked: string[];
+  not_checked: string[];
+  assertions: Array<{ assertion: string; ok: boolean }>;
+  problems: { total: number; offset: number; items: Array<{ severity: string; code: string; message: string }> };
+}

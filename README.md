@@ -92,10 +92,13 @@ The agent gives you a project link; open it and watch.
 - `find` searches the library (in English or Persian) for standard parts, calculators and design tools.
   `add` puts parts in the model: many in one call (`items`), one part at many places (`places`), or into
   holes (`hole`), where a screw seats itself. A part that would overlap the model is refused.
-- `calculate` runs a calculator and keeps the run with the project. Its answer lists checks, warnings,
-  assumptions and, in `unconfirmed`, the results that have no second source.
-- `check_model` verifies the geometry and your assertions. Its verdict is `PASS` only if every requested
-  check ran; `PARTIAL` is not a pass.
+- `calculate` runs a calculator and keeps the run with the project. Its `verdict` is `pass`, `fail` or
+  `incomplete`. **`incomplete` is not a pass**: `not_checked` names what was left out (often fatigue,
+  buckling or an input you did not give). `ok: true` only says that the calculator ran. The answer also
+  lists warnings, assumptions and, in `unconfirmed`, the results that have no second source.
+- `check_model` verifies the geometry, your assertions and the stored calculations. Its verdict is `FAIL`
+  if something does not hold, `PARTIAL` if something was not checked (an incomplete calculation included),
+  and `PASS` only if every requested check ran. `PARTIAL` is not a pass.
 - Part dimensions come with their source; some are marked as not confirmed. Some design tools are
   switched off: a call answers `not_offered` with a hint, and the work is then done with `calculate`,
   standard parts and ordinary features.

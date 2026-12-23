@@ -66,8 +66,18 @@ run = client.calculate(project.id, "key_stress", {"torque": "40 N*m", "d": "18 m
 report = client.check_model(project.id, assertions=["interference = 0"])
 ```
 `find(project.id, "calculation", query="key")` searches, and with `id=` lists the inputs. Read
-`failed_items` of `add`, `failed_checks`, `warnings` and `unconfirmed` of `calculate`, and `verdict` and
-`not_checked` of `check_model`. The answers are the tools' own dictionaries.
+`failed_items` of `add`; `verdict`, `not_checked`, `warnings` and `unconfirmed` of `calculate`; `verdict`
+and `not_checked` of `check_model`. The answers are the tools' own dictionaries (types `Calculation` and
+`CheckReport`).
+
+```python
+if run["verdict"] == "fail":
+    raise SystemExit("the calculation does not hold")
+if run["verdict"] != "pass":                      # "incomplete" is not a pass
+    print("not checked:", run["not_checked"])
+```
+`run["ok"]` only says that the calculator ran. A check with `status: "not_checked"` has `ok` false and no
+safety factor, although nothing failed.
 
 A tool may answer status `"running"`. These methods (and `call_until_done`) then call it again with the
 same arguments every `poll_interval` seconds, up to `build_timeout`. When a restarting server says it did

@@ -36,7 +36,15 @@ def main() -> None:
             raise SystemExit(f"build failed: {state.errors}")
 
         check = client.check_model(project.id)
-        print(f"check_model: {check['verdict']}. {check['summary']}")
+        print(f"check_model: {check['verdict']}")
+        for problem in check["problems"]["items"]:
+            print(f"  {problem['severity']}: {problem['message']}")
+        for skipped in check["not_checked"]:
+            print("  NOT CHECKED:", skipped)
+        if check["verdict"] == "FAIL":
+            raise SystemExit("STOPPED: the model check failed, so nothing was exported.")
+        if check["verdict"] != "PASS":
+            print("This is not a pass: tell the person what is listed as not checked.")
 
         step = client.export(project.id, "step")
         out = Path(args.out)

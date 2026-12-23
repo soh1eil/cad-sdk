@@ -8,6 +8,8 @@
 - New examples: a gearbox input shaft with bolts, bearings and calculations, and a STEP export with its
   validation report.
 - Docs and skill: standard parts, calculations, model checks; some design tools are switched off.
+- Calculations have a `verdict` (`pass`, `fail`, `incomplete`) and `not_checked`; new types `Calculation`
+  and `CheckReport`. The examples stop on a failure and never present an incomplete result as passed.
 
 ## 0.1.2 (2026-12-23)
 - Both clients: upload a STEP file, import it (exact or rebuilt) with waiting, and work sessions for several

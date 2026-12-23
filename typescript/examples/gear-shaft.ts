@@ -6,7 +6,7 @@
  *   export CAD_MCP_URL=...        # your private link from the Agents page
  *   npm run example:shaft -- [--delete]
  */
-import { CadClient, ops, type Feature } from "../src/index.js";
+import { CadClient, ops, type Calculation, type Feature } from "../src/index.js";
 
 const TORQUE = 40; // N*m
 const SPEED = 960; // rpm
@@ -53,15 +53,24 @@ const calculations: Array<[string, string, Record<string, unknown>]> = [
   ["output end, torsion", "shaft_combined_stress", { d: "18 mm", torque, yield_strength: SY, length: "30 mm" }],
   ["fatigue at the bearing seat", "shaft_fatigue", { d: "20 mm", Sut: SUT, Sy: SY, Ma: `${moment.toFixed(1)} N*m`, Tm: torque, Kf: 1.6, Kfs: 1.4 }],
   ["key", "key_stress", { torque, d: "18 mm", width: "6 mm", height: "6 mm", length: "16 mm", allowable_shear: "90 MPa", allowable_bearing: "100 MPa" }],
-  ["bolts in shear", "bolt_shear", { force: `${TORQUE / (RADIUS / 1000)} N`, d: "8 mm", bolts: BOLTS, property_class: "8.8" }],
+  ["bolts in shear", "bolt_shear", { force: `${TORQUE / (RADIUS / 1000)} N`, d: "8 mm", bolts: BOLTS, property_class: "8.8", plate_thickness: "10 mm", plate_yield: SY }],
   ["bolt preload", "bolt_preload", { d: "8 mm", property_class: "8.8" }],
   ["bearing life", "bearing_life", { C: BEARING_C, Fr: `${reaction.toFixed(0)} N`, speed: `${SPEED} rpm` }],
 ];
 
-interface Calculation {
-  results: Record<string, unknown>;
-  checks: Array<{ name: string; ok: boolean; safety_factor: number }>;
-  warnings: string[];
+/** Prints one calculation and returns its verdict. Only "pass" is a pass. */
+function show(title: string, calculator: string, answer: Calculation): Calculation["verdict"] {
+  const results = Object.entries(answer.results).filter(([, v]) => !String(v).startsWith("None"));
+  console.log(`\n${title} (${calculator}): ${answer.verdict.toUpperCase()}`);
+  console.log(`  ${results.map(([k, v]) => `${k}=${v}`).join(", ")}`);
+  for (const check of answer.checks) {
+    if (check.status === "not_checked") continue; // ok is false here too, but nothing failed
+    const factor = check.safety_factor === null ? "" : `, safety factor ${check.safety_factor.toFixed(2)}`;
+    console.log(`  ${check.name}: ${check.ok ? "within limit" : "FAILED"}${factor}`);
+  }
+  if (answer.not_checked.length) console.log("  NOT CHECKED:", answer.not_checked.join("; "));
+  for (const warning of answer.warnings) console.log("  warning:", warning);
+  return answer.verdict;
 }
 
 const remove = process.argv.includes("--delete");
@@ -96,24 +105,25 @@ try {
   console.log("added:", washers.added);
   console.log("added:", nuts.added);
 
+  const verdicts: string[] = [];
   for (const [title, calculator, inputs] of calculations) {
-    const answer = (await client.calculate(project.id, calculator, inputs, { save_as: title })) as unknown as Calculation;
-    const results = Object.entries(answer.results).filter(([, v]) => !String(v).startsWith("None"));
-    console.log(`\n${title} (${calculator}): ${results.map(([k, v]) => `${k}=${v}`).join(", ")}`);
-    for (const check of answer.checks) console.log(`  check ${check.name}: ${check.ok ? "ok" : "FAILED"}, safety factor ${check.safety_factor.toFixed(2)}`);
-    for (const warning of answer.warnings) console.log("  warning:", warning);
+    const verdict = show(title, calculator, await client.calculate(project.id, calculator, inputs, { save_as: title }));
+    if (verdict !== "pass" && verdict !== "incomplete") {
+      throw new Error(`STOPPED: the calculation '${title}' did not hold. Change the design or the loads.`);
+    }
+    verdicts.push(verdict);
   }
+  const passed = verdicts.filter((v) => v === "pass").length;
+  console.log(`\ncalculations: ${passed} pass, ${verdicts.length - passed} incomplete (incomplete is not a pass)`);
 
   await client.callTool("set_material", { project_id: project.id, materials: { "*": "steel_1045" } });
-  const report = (await client.checkModel(project.id, { assertions: ["interference = 0", `holes d 9 = ${2 * BOLTS}`] })) as {
-    verdict: string;
-    summary: string;
-    not_checked: string[];
-    assertions: Array<{ ok: boolean }>;
-  };
-  console.log(`\ncheck_model: ${report.verdict}. ${report.summary}`);
-  for (const skipped of report.not_checked) console.log("  not checked:", skipped);
-  if (report.assertions.some((a) => !a.ok)) throw new Error(JSON.stringify(report.assertions));
+  const report = await client.checkModel(project.id, { assertions: ["interference = 0", `holes d 9 = ${2 * BOLTS}`] });
+  console.log(`\ncheck_model: ${report.verdict}`);
+  for (const a of report.assertions) console.log(`  ${a.assertion}: ${a.ok ? "holds" : "FAILS"}`);
+  for (const problem of report.problems.items) console.log(`  ${problem.severity}: ${problem.message}`);
+  for (const skipped of report.not_checked) console.log("  NOT CHECKED:", skipped);
+  if (report.verdict === "FAIL") throw new Error("STOPPED: the model check failed.");
+  if (report.verdict !== "PASS") console.log("This is not a pass: tell the person what is listed as not checked.");
 
   state = await client.waitForBuild(project.id);
   console.log(`\n${state.build.props?.solids} bodies, ${state.build.props?.volume_mm3.toFixed(0)} mm3`);

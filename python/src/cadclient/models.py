@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 
 @dataclass(frozen=True)
@@ -111,3 +111,47 @@ class Export:
     """Validation of the written file; report["ok"] is False when it must not be trusted."""
     version: int
     path: Path | None = None
+
+
+class _NotRun(TypedDict, total=False):
+    status: str
+    """"not_checked" when the check did not run; `reason` says why."""
+    reason: str
+
+
+class CalculationCheck(_NotRun):
+    name: str
+    ok: bool
+    """False both for a failed check and for one that did not run: read `status`."""
+    value: float | None
+    limit: float | None
+    safety_factor: float | None
+
+
+class Calculation(TypedDict):
+    """What `calculate` answers (the fields a caller has to read)."""
+
+    ok: bool
+    """The calculator ran. It does NOT mean that the part passed: read `verdict`."""
+    verdict: str
+    """"pass", "fail" or "incomplete". Incomplete is not a pass."""
+    not_checked: list[str]
+    checks: list[CalculationCheck]
+    failed_checks: int
+    results: dict[str, Any]
+    warnings: list[str]
+    assumptions: list[str]
+    unconfirmed: list[str]
+
+
+class CheckReport(TypedDict):
+    """What `check_model` answers for what="model"."""
+
+    verdict: str
+    """"PASS", "PARTIAL" (something was not checked: not a pass) or "FAIL"."""
+    summary: str
+    checked: list[str]
+    not_checked: list[str]
+    assertions: list[dict[str, Any]]
+    problems: dict[str, Any]
+    """{"total", "offset", "items": [{"severity", "code", "message", ...}]}"""

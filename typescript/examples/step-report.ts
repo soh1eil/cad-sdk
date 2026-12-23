@@ -27,7 +27,11 @@ try {
   if (!state.build.ok) throw new Error(JSON.stringify(state.build));
 
   const check = await client.checkModel(project.id);
-  console.log(`check_model: ${check.verdict}. ${check.summary}`);
+  console.log(`check_model: ${check.verdict}`);
+  for (const problem of check.problems.items) console.log(`  ${problem.severity}: ${problem.message}`);
+  for (const skipped of check.not_checked) console.log("  NOT CHECKED:", skipped);
+  if (check.verdict === "FAIL") throw new Error("STOPPED: the model check failed, so nothing was exported.");
+  if (check.verdict !== "PASS") console.log("This is not a pass: tell the person what is listed as not checked.");
 
   const step = await client.export(project.id, "step");
   await mkdir(out, { recursive: true });

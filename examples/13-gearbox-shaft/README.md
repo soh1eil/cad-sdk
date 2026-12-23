@@ -12,19 +12,23 @@ Bodies: 23. Bounding box: 86 x 126 x 126 mm. Volume: 273006 mm3.
 Assumed duty: 40 N*m at 960 rpm. Assumed material: Sut 570 MPa, Sy 310 MPa. The bearing load rating
 (12.8 kN) is an assumed catalogue value: use your maker's.
 
-| What | Calculator | Result of the run |
-|---|---|---|
-| Output end, torsion | `shaft_combined_stress` | von Mises 60.5 MPa, safety factor 5.1 |
-| Fatigue at the bearing seat | `shaft_fatigue` | safety factor 5.3 |
-| Key | `key_stress` | bearing pressure 92.6 of 100 MPa allowed: the tightest point (1.08) |
-| Bolts in shear | `bolt_shear` | 6.3 MPa per bolt |
-| Bolt preload | `bolt_preload` | 15.9 kN, about 25 N*m tightening torque |
-| Bearing life | `bearing_life` | the platform marks this result **unconfirmed** |
+| What | Calculator | Verdict | Checked, within limit | Not checked |
+|---|---|---|---|---|
+| Output end, torsion | `shaft_combined_stress` | incomplete | yield, safety factor 4.4 and 5.1 | buckling with bending, fatigue, stress concentration, deflection, critical speed |
+| Fatigue at the bearing seat | `shaft_fatigue` | incomplete | fatigue 5.3, yield 4.9 | static buckling, axial load, deflection, critical speed |
+| Key | `key_stress` | incomplete | shear 1.94, bearing pressure 1.08 (the tightest point) | shaft strength at the keyway, fatigue and fretting, shaft-hub fit |
+| Bolts in shear | `bolt_shear` | incomplete | shear 58, plate bearing 119 | eccentric group, slip, net section and tear-out, combined tension |
+| Bolt preload (15.9 kN) | `bolt_preload` | incomplete | below proof load 1.33, tightening stress 1.20 | preload not given, torque scatter, relaxation, joint load |
+| Bearing life | `bearing_life` | incomplete | no limit is checked; the result is also marked **unconfirmed** | required life, speed limit, lubrication and temperature, misalignment |
 
-`check_model` answered `PARTIAL`: no errors and both assertions hold (no interference, 12 holes of 9 mm),
-but gaps and thin walls were not checked because no limits were given. The key's dimensions come from a
-single source and are marked as not confirmed. This is an example, not a verified design: axial location of
-the wheel and bearings, the gear teeth and the housing were not worked out.
+**None of these is a pass.** `incomplete` means that what was checked holds and something else was not
+looked at. The script stops if a calculation or the model check fails.
+
+`check_model` answered `PARTIAL`: both assertions hold (no interference, 12 holes of 9 mm), but gaps and
+thin walls were not checked because no limits were given, and the six calculations are incomplete. The
+key's dimensions come from a single source and are marked as not confirmed. This is an example, not a
+verified design: axial location of the wheel and bearings, the gear teeth and the housing were not worked
+out.
 
 ## Prompt
 Design the input shaft of a small gearbox for 40 N*m at 960 rpm: a keyed output end, two 6204 bearings,

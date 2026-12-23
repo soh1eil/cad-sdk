@@ -44,11 +44,13 @@ This needs the platform's MCP server to be connected. If its tools are missing, 
 - Screws, nuts, washers, bearings, keys, profiles: `find`, then `add`. Put all parts in one call (`items`),
   one part at many places with `places`, screws into holes with `hole`. Do not model them by hand.
 - Numbers come from `calculate` (find the calculator with `find what=calculation`), not from memory. State
-  your loads and material values as assumptions; report failed checks, warnings and `unconfirmed` results.
+  your loads and material values as assumptions; report warnings and `unconfirmed` results.
+- Read the `verdict` of every calculation. On `fail`, stop and change the design or tell the person. On
+  `incomplete`, never say it passed: name what is in `not_checked`. `ok: true` only means it ran.
 - A design tool may answer `not_offered`: do the work with `calculate`, standard parts and features, and say
   that it was done by hand.
-- Before calling a part right, `check_model` (add assertions such as `interference = 0`). `PARTIAL` is not a
-  pass: say what was not checked. Tell the person when a part's dimensions are marked not confirmed.
+- Before calling a part right, `check_model` (add assertions such as `interference = 0`). It judges the
+  stored calculations too. `FAIL`: fix it. `PARTIAL` is not a pass: say what was not checked. Tell the person when a part's dimensions are marked not confirmed.
 - `make` draws and lists. A drawing with open errors is a draft.
 
 ## Gears

@@ -73,8 +73,16 @@ const run = await client.calculate(project.id, "key_stress",
 const report = await client.checkModel(project.id, { assertions: ["interference = 0"] });
 ```
 `find(project.id, "calculation", { query: "key" })` searches, and with `id` lists the inputs. Read
-`failed_items` of `add`, `failed_checks`, `warnings` and `unconfirmed` of `calculate`, and `verdict` and
-`not_checked` of `checkModel`. The answers are the tools' own objects.
+`failed_items` of `add`; `verdict`, `not_checked`, `warnings` and `unconfirmed` of `calculate`; `verdict`
+and `not_checked` of `checkModel`. The answers are the tools' own objects, typed `Calculation` and
+`CheckReport`.
+
+```ts
+if (run.verdict === "fail") throw new Error("the calculation does not hold");
+if (run.verdict !== "pass") console.log("not checked:", run.not_checked); // "incomplete" is not a pass
+```
+`run.ok` only says that the calculator ran. A check with `status: "not_checked"` has `ok` false and no
+safety factor, although nothing failed.
 
 A tool may answer status `"running"`. These methods (and `callUntilDone`) then call it again with the same
 arguments every `pollIntervalMs`, up to the build timeout. When a restarting server says it did not run a

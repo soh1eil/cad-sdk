@@ -80,11 +80,31 @@ def calculations() -> list[tuple[str, str, dict]]:
          {"torque": torque, "d": "18 mm", "width": "6 mm", "height": "6 mm", "length": "16 mm",
           "allowable_shear": "90 MPa", "allowable_bearing": "100 MPa"}),
         ("bolts in shear", "bolt_shear",
-         {"force": f"{TORQUE / (BOLT_CIRCLE / 2000):.0f} N", "d": "8 mm", "bolts": BOLTS, "property_class": "8.8"}),
+         {"force": f"{TORQUE / (BOLT_CIRCLE / 2000):.0f} N", "d": "8 mm", "bolts": BOLTS, "property_class": "8.8",
+          "plate_thickness": f"{STEPS[3][0]} mm", "plate_yield": SY}),
         ("bolt preload", "bolt_preload", {"d": "8 mm", "property_class": "8.8"}),
         ("bearing life", "bearing_life",
          {"C": BEARING_C, "Fr": f"{reaction:.0f} N", "speed": f"{SPEED:g} rpm"}),
     ]
+
+
+def show(title: str, calculator: str, answer: dict) -> str:
+    """Prints one calculation and returns its verdict. Only "pass" is a pass."""
+    verdict = answer["verdict"]
+    results = ", ".join(f"{k}={v}" for k, v in answer["results"].items() if not str(v).startswith("None"))
+    print(f"\n{title} ({calculator}): {verdict.upper()}")
+    print(f"  {results}")
+    for check in answer["checks"]:
+        if check.get("status") == "not_checked":  # ok is false here too, but nothing failed
+            continue
+        factor = check.get("safety_factor")
+        print(f"  {check['name']}: {'within limit' if check['ok'] else 'FAILED'}"
+              + (f", safety factor {factor:.2f}" if factor is not None else ""))
+    if answer["not_checked"]:
+        print("  NOT CHECKED:", "; ".join(answer["not_checked"]))
+    for warning in answer["warnings"]:
+        print("  warning:", warning)
+    return verdict
 
 
 def main() -> None:
@@ -124,23 +144,28 @@ def main() -> None:
         print("added:", washers["added"])
         print("added:", nuts["added"])
 
+        verdicts = {}
         for title, calculator, inputs in calculations():
             answer = client.calculate(project.id, calculator, inputs, save_as=title)
-            results = ", ".join(f"{k}={v}" for k, v in answer["results"].items() if not str(v).startswith("None"))
-            print(f"\n{title} ({calculator}): {results}")
-            for check in answer["checks"]:
-                print(f"  check {check['name']}: {'ok' if check['ok'] else 'FAILED'}, "
-                      f"safety factor {check['safety_factor']:.2f}")
-            for warning in answer["warnings"]:
-                print("  warning:", warning)
+            verdicts[title] = show(title, calculator, answer)
+            if verdicts[title] not in ("pass", "incomplete"):
+                raise SystemExit(f"\nSTOPPED: the calculation '{title}' did not hold. Change the design or the loads.")
+        passed = sum(v == "pass" for v in verdicts.values())
+        print(f"\ncalculations: {passed} pass, {len(verdicts) - passed} incomplete (incomplete is not a pass)")
 
         client.call_tool("set_material", {"project_id": project.id, "materials": {"*": "steel_1045"}})
         report = client.check_model(project.id, assertions=["interference = 0", f"holes d 9 = {2 * BOLTS}"])
-        print(f"\ncheck_model: {report['verdict']}. {report['summary']}")
+        print(f"\ncheck_model: {report['verdict']}")
+        for assertion in report["assertions"]:
+            print(f"  {assertion['assertion']}: {'holds' if assertion['ok'] else 'FAILS'}")
+        for problem in report["problems"]["items"]:
+            print(f"  {problem['severity']}: {problem['message']}")
         for skipped in report["not_checked"]:
-            print("  not checked:", skipped)
-        if not all(a["ok"] for a in report["assertions"]):
-            raise SystemExit(f"an assertion failed: {report['assertions']}")
+            print("  NOT CHECKED:", skipped)
+        if report["verdict"] == "FAIL":
+            raise SystemExit("\nSTOPPED: the model check failed.")
+        if report["verdict"] != "PASS":
+            print("This is not a pass: tell the person what is listed as not checked.")
 
         state = client.wait_for_build(project.id)
         props = state.build.props
