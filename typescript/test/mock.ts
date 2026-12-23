@@ -21,7 +21,7 @@ const view = (p: MockProject) => ({
   id: p.id, name: p.name, version: p.version, url: `https://example.invalid/p/${p.id}`, updated_at: 0, thumbnail: null,
 });
 
-const stateOf = (p: MockProject) => {
+const stateOf = (p: MockProject, running: boolean) => {
   const doc = p.history.at(-1);
   const features = doc.features.map((f: any) => ({
     id: f.id, status: f.mockError ? "error" : "ok", ms: 1,
@@ -29,7 +29,9 @@ const stateOf = (p: MockProject) => {
   }));
   return {
     project: { id: p.id, name: p.name }, version: p.version, doc,
-    build: { ok: features.every((f: any) => f.status === "ok"), features, props: { solids: features.length ? 1 : 0 } },
+    build: { ok: features.every((f: any) => f.status === "ok"), features, props: { solids: features.length ? 1 : 0 },
+      ...(running ? { status: "running", progress: { index: 1, total: 2, feature: null, name: null } } : {}),
+    },
     can_undo: p.history.length > 1, can_redo: p.redo.length > 0,
   };
 };
@@ -66,7 +68,7 @@ function frame(text: string): Buffer {
 export async function startMock() {
   const projects = new Map<string, MockProject>();
   const sockets = new Set<Duplex>();
-  const control = { rateLimitNext: 0, longReport: false, requests: [] as string[] };
+  const control = { rateLimitNext: 0, longReport: false, busy: 0, requests: [] as string[] };
   let count = 0;
 
   const server = createServer(async (request, response) => {
@@ -101,6 +103,10 @@ export async function startMock() {
       if (request.method === "PATCH") p.name = body.name;
       return reply(200, { project: view(p) });
     }
+    if (control.busy > 0 && ["geometry", "render", "export"].includes(action)) {
+      control.busy--;
+      return reply(202, { build: "running", version: p.version }, { "retry-after": "0.05" });
+    }
     if (action === "ops") {
       if (body.base_version !== undefined && body.base_version !== p.version) return fail(409, "version_conflict", "the project changed");
       try {
@@ -127,7 +133,9 @@ export async function startMock() {
     } else if (action !== "state") {
       return fail(404, "not_found", "no such path");
     }
-    return reply(200, stateOf(p));
+    const running = control.busy > 0;
+    if (running) control.busy--;
+    return reply(200, stateOf(p, running));
   });
 
   server.on("upgrade", (request: IncomingMessage, socket: Duplex) => {

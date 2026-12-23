@@ -34,6 +34,7 @@ let state = await client.applyChanges(project.id, [
     { id: "body", type: "extrude", sketch: "profile", distance: "width", direction: "both" },
   ]),
 ]);
+state = await client.waitForBuild(project.id, state.version); // no-op unless still building
 if (!state.build.ok) throw new Error(JSON.stringify(state.build));
 
 // Holes in the base plate (points are relative to the centre of the face) and a rounded corner.
@@ -43,6 +44,7 @@ state = await client.applyChanges(project.id, [
     { id: "soften", type: "fillet", edges: { near: [[6, 0, 6]] }, radius: 4 },
   ]),
 ], { baseVersion: state.version });
+state = await client.waitForBuild(project.id, state.version);
 if (!state.build.ok || !state.build.props) throw new Error(JSON.stringify(state.build));
 console.log(`volume ${state.build.props.volume_mm3.toFixed(0)} mm3, faces ${state.build.props.faces}`);
 

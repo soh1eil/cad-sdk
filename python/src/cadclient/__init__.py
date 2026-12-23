@@ -4,4 +4,4 @@ from .client import DEFAULT_URL, CadError, Client
 from .models import Build, Export, FeatureStatus, Project, State
 
 __all__ = ["DEFAULT_URL", "Build", "CadError", "Client", "Export", "FeatureStatus", "Project", "State", "ops"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"

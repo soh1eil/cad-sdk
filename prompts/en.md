@@ -35,6 +35,7 @@ bodies with 0.2 mm clearance. Report the body count and a section view through a
 Design a two-stage spur gear reducer of about 12:1 for a 12 V gear motor, to be 3D printed.
 First write down the plan: ratios and tooth counts for both stages, module, centre distances, shaft and
 bearing sizes, and how the housing splits. Wait for my OK.
+A reply "running" is not an error: call wait_for_build instead of sending the change again.
 Then build it one body at a time: gears, shafts, housing base, cover. Compute involute outlines, phase the
 teeth so they mesh, keep every part a separate body, keep 0.2 mm clearance, and after each part tell me the
 body count and show a picture. Finally list what you assumed and what still needs checking, including strength.

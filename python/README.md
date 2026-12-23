@@ -42,6 +42,19 @@ The token gives access to all your projects. See [SECURITY.md](../SECURITY.md).
 | Results | `geometry`, `render` (PNG; `target`/`face`/`edge`, `zoom`, `section`), `export`, `export_to_file` (with the validation report) |
 | Live | `events` (state, building, activity, presence) |
 
+## Long builds
+A heavy part can take minutes. `apply_changes` then answers with `state.building` set (build status
+`"running"`). **That is not a failure**: the change is saved, and `ok`, `features` and `props` still
+describe the last finished build. Do not send the change again:
+
+```python
+if state.building:
+    state = client.wait_for_build(project.id, state.version)
+```
+`render`, `geometry` and `export` wait by themselves. Both give up after `build_timeout` seconds
+(default 1800, an argument of `Client`) with `TimeoutError`; the build goes on and you can ask again.
+
+## Errors
 A failing build is still saved: look at `state.ok` and `state.errors`, then fix or `undo`.
 Other failures raise `CadError` with `status`, `code`, `message` and `hint`.
 Rate-limited calls are retried a few times.

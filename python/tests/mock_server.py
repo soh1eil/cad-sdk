@@ -23,6 +23,7 @@ class Mock:
         self.requests: list[tuple[str, str]] = []
         self.rate_limit_next = 0
         self.long_report = False
+        self.busy = 0  # how many answers still say "building"
         self._count = 0
 
     def create(self, name: str) -> dict:
@@ -43,8 +44,12 @@ class Mock:
                      "error": {"code": "mock", "message": f["mock_error"], "hint": "fix it"} if "mock_error" in f else None}
                     for f in doc["features"]]
         ok = all(f["status"] == "ok" for f in features)
+        running = {}
+        if self.busy:
+            self.busy -= 1
+            running = {"status": "running", "progress": {"index": 1, "total": 2, "feature": None, "name": None}}
         return {"project": {"id": p["id"], "name": p["name"]}, "version": p["version"], "doc": doc,
-                "build": {"ok": ok, "features": features, "props": {"solids": 1 if features else 0}},
+                "build": {"ok": ok, "features": features, "props": {"solids": 1 if features else 0}, **running},
                 "can_undo": len(p["history"]) > 1, "can_redo": bool(p["redo"])}
 
     def apply(self, p: dict, ops: list[dict]) -> None:
@@ -111,6 +116,9 @@ class Handler(BaseHTTPRequestHandler):
         if p is None:
             return self.fail(404, "not_found", "no such project")
         action = "/".join(parts[2:])
+        if mock.busy and (action in ("geometry", "render") or action.startswith("export/")):
+            mock.busy -= 1
+            return self.reply(202, {"build": "running", "version": p["version"]}, {"Retry-After": "0.05"})
         if not action:
             if self.command == "DELETE":
                 del mock.projects[p["id"]]

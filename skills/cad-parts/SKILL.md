@@ -46,9 +46,10 @@ with three-point arcs. Check module and tooth counts first (ring = sun + 2 x pla
 divisible by the number of planets) and phase each gear so teeth meet gaps. Say that the profile is
 approximate.
 
-## Current limits
-200 features in a document, 100 instances in a pattern, 200 segments in one path (cut a longer outline
-in two pieces), 110 seconds per build. After a timeout do not resend the same change: make the named feature cheaper.
+## Long builds
+A reply with `build: "running"` is not a failure: the change is saved and the engine is still working.
+Call `wait_for_build` until it says `done`, or repeat the same read, render or export call, which joins the
+work already running. Do not send the change again, and do not report the part as finished before then.
 
 ## Errors
 A failed build is still saved. Fix the named feature with `update_feature` (only the changed fields) or

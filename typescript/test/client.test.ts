@@ -31,6 +31,7 @@ describe("cadclient against the mock", { timeout: 30_000 }, () => {
   });
   afterEach(() => {
     mock.control.longReport = false;
+    mock.control.busy = 0;
   });
 
   it("parses the link and never shows the token", async () => {
@@ -90,6 +91,35 @@ describe("cadclient against the mock", { timeout: 30_000 }, () => {
     const before = mock.control.requests.length;
     await client.listProjects();
     assert.equal(mock.control.requests.length - before, 3);
+  });
+
+  it("treats a running build as unfinished, not failed", async () => {
+    const { id } = await client.createProject("heavy");
+    mock.control.busy = 2;
+    const state = await client.applyChanges(id, [ops.addFeatures(box)]);
+    assert.equal(state.build.status, "running");
+    assert.equal(state.build.progress?.total, 2);
+    assert.notEqual((await client.waitForBuild(id, state.version)).build.status, "running");
+  });
+
+  it("asks again after 202", async () => {
+    const { id } = await client.createProject("heavy");
+    mock.control.busy = 2;
+    const before = mock.control.requests.length;
+    await client.render(id);
+    assert.equal(mock.control.requests.length - before, 3);
+    mock.control.busy = 1;
+    assert.equal((await client.export(id, "step")).report.ok, true);
+    mock.control.busy = 1;
+    assert.deepEqual(await client.geometry(id), { faces: [], edges: [] });
+  });
+
+  it("gives up after the build timeout", async () => {
+    const hasty = new CadClient(TOKEN, mock.url, 150_000, 100);
+    const { id } = await hasty.createProject("stuck");
+    mock.control.busy = 1000;
+    await assert.rejects(hasty.render(id), /still building/);
+    await assert.rejects(hasty.waitForBuild(id), /not built in time/);
   });
 
   it("reads live events until the server closes", async () => {

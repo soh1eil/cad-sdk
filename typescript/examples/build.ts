@@ -21,7 +21,9 @@ const doc = JSON.parse(await readFile(file, "utf8")) as CadDocument;
 const client = CadClient.fromMcpUrl(process.env.CAD_MCP_URL ?? "");
 const project = await client.createProject(`example ${name}`);
 try {
-  const state = await client.applyChanges(project.id, [{ op: "set_document", doc }]);
+  let state = await client.applyChanges(project.id, [{ op: "set_document", doc }]);
+  // "running" is not a failure: a heavy part takes a while.
+  if (state.build.status === "running") state = await client.waitForBuild(project.id, state.version);
   if (!state.build.ok || !state.build.props) throw new Error(JSON.stringify(state.build));
   const { solids, bbox, volume_mm3 } = state.build.props;
   console.log(`${name}: ok, ${solids} bodies, ${bbox.size.map((s) => +s.toFixed(2)).join(" x ")} mm, ${volume_mm3.toFixed(0)} mm3`);

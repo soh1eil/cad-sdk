@@ -100,7 +100,13 @@ export class CadClient {
   readonly #token: string;
 
   /** `token` comes from the Agents page of the site. */
-  constructor(token: string, baseUrl: string = DEFAULT_URL, private readonly timeoutMs = 150_000) {
+  constructor(
+    token: string,
+    baseUrl: string = DEFAULT_URL,
+    private readonly timeoutMs = 150_000,
+    /** How long to keep asking while the model is still building. */
+    private readonly buildTimeoutMs = 1_800_000,
+  ) {
     this.#token = token;
     this.baseUrl = baseUrl.replace(/\/+$/, "");
   }
@@ -113,7 +119,8 @@ export class CadClient {
   }
 
   private async send(method: string, path: string, body?: unknown): Promise<Response> {
-    for (let attempt = 0; ; attempt++) {
+    const deadline = Date.now() + this.buildTimeoutMs;
+    for (let attempt = 0; ; ) {
       const response = await fetch(this.baseUrl + path, {
         method,
         headers: {
@@ -124,11 +131,19 @@ export class CadClient {
         redirect: "error", // the API never redirects; the token must not travel
         signal: AbortSignal.timeout(this.timeoutMs),
       });
+      // 202: still building. Asking again joins the running work.
+      if (response.status === 202) {
+        await response.arrayBuffer();
+        if (Date.now() > deadline) throw new Error("still building; try again later");
+        await sleep(Number(response.headers.get("retry-after") ?? 2) * 1000);
+        continue;
+      }
       if (response.ok) return response;
       // A refused request was not carried out, so it is safe to repeat.
       if (response.status === 429 && attempt < 3) {
         await response.arrayBuffer();
         await sleep(Math.min(Number(response.headers.get("retry-after") ?? 5), 15) * 1000);
+        attempt++;
         continue;
       }
       throw await toError(response);
@@ -174,11 +189,11 @@ export class CadClient {
   }
 
   /** Waits until at least `version` is built, e.g. one announced by another editor. */
-  async waitForBuild(projectId: string, version = 0, timeoutMs = 180_000): Promise<State> {
+  async waitForBuild(projectId: string, version = 0, timeoutMs = this.buildTimeoutMs): Promise<State> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       const state = await this.state(projectId);
-      if (state.version >= version && state.build.error?.code !== "engine_unavailable") return state;
+      if (state.version >= version && state.build.status !== "running" && state.build.error?.code !== "engine_unavailable") return state;
       if (Date.now() > deadline) throw new Error(`version ${version} was not built in time`);
       await sleep(1000);
     }

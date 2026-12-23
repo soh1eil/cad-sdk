@@ -48,6 +48,19 @@ The token gives access to all your projects. See [SECURITY.md](../SECURITY.md).
 | Results | `geometry`, `render` (PNG; `target`/`face`/`edge`, `zoom`, `section`), `export`, `exportToFile` (with the validation report) |
 | Live | `events` (state, building, activity, presence) |
 
+## Long builds
+A heavy part can take minutes. `applyChanges` then answers with `state.build.status === "running"`.
+**That is not a failure**: the change is saved, and `ok`, `features` and `props` still describe the last
+finished build. Do not send the change again:
+
+```ts
+let state = await client.applyChanges(project.id, operations);
+if (state.build.status === "running") state = await client.waitForBuild(project.id, state.version);
+```
+`render`, `geometry` and `export` wait by themselves. Both give up after the build timeout (default
+30 minutes, the fourth argument of `new CadClient`); the build goes on and you can ask again.
+
+## Errors
 A failing build is still saved: look at `state.build`, then fix or `undo`.
 Other failures throw `CadError` with `status`, `code`, `message` and `hint`.
 Rate-limited calls are retried a few times.

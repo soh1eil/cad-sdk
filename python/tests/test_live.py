@@ -21,6 +21,7 @@ def test_build_render_export(tmp_path):
                 {"id": "sk", "type": "sketch", "plane": "XY", "entities": [{"kind": "rect", "w": "w", "h": 40}]},
                 {"id": "body", "type": "extrude", "sketch": "sk", "distance": 8}),
         ])
+        state = client.wait_for_build(project.id, state.version)
         assert state.ok, state.errors
         assert state.build.props["solids"] == 1
         assert state.build.props["bbox"]["size"] == pytest.approx([80, 40, 8])

@@ -39,6 +39,9 @@ class Build:
     """volume_mm3, area_mm2, bbox, solids, faces, edges, center_of_mass, valid."""
     error: dict[str, str] | None
     """Set when the build as a whole failed (timeout, crash, memory)."""
+    status: str = "done"
+    """"running": still building. Not a failure; the rest describes the last completed build."""
+    progress: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,10 @@ class State:
         return self.build.ok
 
     @property
+    def building(self) -> bool:
+        return self.build.status == "running"
+
+    @property
     def errors(self) -> list[str]:
         """Readable reasons for a failed build."""
         found = [f"{f.id}: {f.error['message']} ({f.error.get('hint', '')})" for f in self.build.features if f.error]
@@ -68,7 +75,8 @@ class State:
         build = data["build"]
         features = [FeatureStatus(f["id"], f["status"], f.get("error")) for f in build.get("features") or []]
         return cls(data["project"]["id"], data["project"]["name"], data["version"], data["doc"],
-                   Build(build["ok"], features, build.get("props"), build.get("error")),
+                   Build(build["ok"], features, build.get("props"), build.get("error"),
+                         build.get("status", "done"), build.get("progress")),
                    data["can_undo"], data["can_redo"])
 
 

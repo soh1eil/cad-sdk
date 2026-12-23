@@ -23,6 +23,8 @@ def build(client: Client, folder: Path, args: argparse.Namespace) -> bool:
     project = client.create_project(f"example {folder.name}")
     try:
         state = client.apply_changes(project.id, [ops.set_document(document)])
+        if state.building:  # not a failure: a heavy part takes a while
+            state = client.wait_for_build(project.id, state.version)
         if not state.ok:
             print(f"{folder.name}: FAILED {state.errors}")
             return False

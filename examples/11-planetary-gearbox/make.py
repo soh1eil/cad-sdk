@@ -48,7 +48,7 @@ def body(name: str, plane, distance, entities: list, operation="new") -> list:
 
 
 space = gears.outline(RING, MODULE, phase=ring_phase(), backlash=-0.15, addendum=1.25, dedendum=1.0)
-# A path holds at most 200 segments, so the 216 of the ring are cut out as two halves.
+# The 216 segments of the ring are cut out as two halves, which keeps each path short.
 segments = space["segments"]
 half = len(segments) // 2
 halves = [

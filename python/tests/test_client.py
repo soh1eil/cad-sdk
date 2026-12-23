@@ -113,3 +113,34 @@ def test_live_events(mock):
         with Client(TOKEN, f"http://127.0.0.1:{port}").events("p_1", timeout=10) as stream:
             assert [e["type"] for e in stream] == ["state", "building"]
         server.shutdown()
+
+
+def test_running_is_not_a_failure(mock, client):
+    pid = client.create_project("heavy").id
+    mock.busy = 2
+    state = client.apply_changes(pid, [ops.add_features(*BOX)])
+    assert state.building and state.build.status == "running" and state.build.progress["total"] == 2
+    done = client.wait_for_build(pid, state.version)
+    assert not done.building and done.build.status == "done"
+
+
+def test_202_is_asked_again(mock, client, tmp_path):
+    pid = client.create_project("heavy").id
+    mock.busy = 2
+    before = len(mock.requests)
+    assert client.render(pid).startswith(b"\x89PNG")
+    assert len(mock.requests) - before == 3
+    mock.busy = 1
+    assert client.export_to_file(pid, "step", tmp_path).report["ok"]
+    mock.busy = 1
+    assert client.geometry(pid) == {"faces": [], "edges": []}
+
+
+def test_build_timeout(mock):
+    client = Client(TOKEN, mock.url, build_timeout=0.1)
+    pid = client.create_project("stuck").id
+    mock.busy = 1000
+    with pytest.raises(TimeoutError):
+        client.render(pid)
+    with pytest.raises(TimeoutError):
+        client.wait_for_build(pid)

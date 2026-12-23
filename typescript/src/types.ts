@@ -68,6 +68,10 @@ export interface State {
     props: Props | null;
     /** Set when the build as a whole failed (timeout, crash, memory). */
     error?: Problem;
+    /** "running": still building. Not a failure; the rest describes the last completed build. */
+    status?: "done" | "running";
+    built_version?: number | null;
+    progress?: { index: number; total: number; feature: string | null; name: string | null };
   };
   can_undo: boolean;
   can_redo: boolean;

@@ -80,7 +80,11 @@ The agent gives you a project link; open it and watch.
 ## The tools an agent gets
 `get_guide`, `list_projects`, `create_project`, `get_project`, `set_parameters`, `add_features`,
 `update_feature`, `delete_features`, `apply_changes`, `list_geometry`, `measure`, `render_view`,
-`export_model`, `undo`, `redo`.
+`export_model`, `undo`, `redo`, `wait_for_build`.
+
+A heavy part can take minutes. A reply with `build: "running"` is not a failure: the change is saved.
+The agent should call `wait_for_build` (or repeat the same read, render or export call, which joins the
+work already running) and should not send the change again.
 
 ## Use it from code
 ```bash
@@ -95,6 +99,7 @@ project = client.create_project("Plate")
 state = client.apply_changes(project.id, [ops.add_features(
     {"id": "sk", "type": "sketch", "plane": "XY", "entities": [{"kind": "rect", "w": 80, "h": 40}]},
     {"id": "body", "type": "extrude", "sketch": "sk", "distance": 8})])
+state = client.wait_for_build(project.id, state.version)   # "running" is not a failure
 print(state.ok, project.url)
 client.export_to_file(project.id, "step", ".")
 ```
@@ -108,8 +113,6 @@ For Claude Code, copy the folder to `~/.claude/skills/cad-parts/` (or `.claude/s
 - **SolidWorks and CATIA:** the platform writes STEP (AP242) and checks each file by reading it back.
   Opening the files in real SolidWorks or CATIA has **not been confirmed yet**. The `solidworks` export
   (a macro) is a beta and untested on a real SolidWorks.
-- **Current limits:** 200 features in a document, 100 instances in a pattern, 200 segments in one sketch
-  path, 110 seconds per build.
 - Parts an agent designs are not verified for strength or manufacture. Check them before you make them.
 
 ## Licence

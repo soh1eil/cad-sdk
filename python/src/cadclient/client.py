@@ -56,10 +56,13 @@ def _filename(disposition: str, fallback: str) -> str:
 class Client:
     """A connection with one agent token (from the Agents page of the site)."""
 
-    def __init__(self, token: str, base_url: str = DEFAULT_URL, *, timeout: float = 150.0):
+    def __init__(self, token: str, base_url: str = DEFAULT_URL, *, timeout: float = 150.0,
+                 build_timeout: float = 1800.0):
         self._token = token
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.build_timeout = build_timeout
+        """How long to keep asking for a result while the model is still building."""
 
     @classmethod
     def from_mcp_url(cls, mcp_url: str, **kwargs: Any) -> Client:
@@ -80,17 +83,25 @@ class Client:
             data = json.dumps(body, allow_nan=False).encode()
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
-        for attempt in range(4):
+        deadline = time.monotonic() + self.build_timeout
+        attempt = 0
+        while True:
             try:
                 with _OPENER.open(request, timeout=self.timeout) as response:
-                    return response.headers, response.read()
+                    if response.status != 202:
+                        return response.headers, response.read()
+                    # Still building: ask again, which joins the running work.
+                    if time.monotonic() > deadline:
+                        raise TimeoutError(f"still building after {self.build_timeout} s")
+                    time.sleep(float(response.headers.get("Retry-After") or 2))
+                    continue
             except urllib.error.HTTPError as e:
                 # A refused request was not carried out, so it is safe to repeat.
                 if e.code == 429 and attempt < 3:
                     time.sleep(min(float(e.headers.get("Retry-After") or 5), 15))
+                    attempt += 1
                     continue
                 raise _error(e.code, e.read()) from None
-        raise AssertionError("unreachable")
 
     def _json(self, method: str, path: str, body: Any = None) -> Any:
         return json.loads(self._send(method, path, body)[1])
@@ -133,13 +144,14 @@ class Client:
             body["base_version"] = base_version
         return State.parse(self._json("POST", self._project(project_id, "/ops"), body))
 
-    def wait_for_build(self, project_id: str, version: int | None = None, *, timeout: float = 180.0) -> State:
+    def wait_for_build(self, project_id: str, version: int | None = None, *, timeout: float | None = None) -> State:
         """Waits until at least `version` is built, e.g. one announced by another editor."""
+        timeout = self.build_timeout if timeout is None else timeout
         deadline = time.monotonic() + timeout
         while True:
             state = self.state(project_id)
             unavailable = state.build.error and state.build.error.get("code") == "engine_unavailable"
-            if not unavailable and (version is None or state.version >= version):
+            if not unavailable and not state.building and (version is None or state.version >= version):
                 return state
             if time.monotonic() > deadline:
                 raise TimeoutError(f"version {version} of {project_id} was not built within {timeout} s")

@@ -94,6 +94,10 @@ codex mcp login cad
 
 دستیار پیوند پروژه را می‌دهد؛ بازش کنید و تماشا کنید.
 
+## ساخت‌های طولانی
+
+ساخت قطعهٔ سنگین ممکن است چند دقیقه طول بکشد. پاسخ <span dir="ltr">`build: "running"`</span> **خطا نیست**: تغییر ذخیره شده است. دستیار باید `wait_for_build` را صدا بزند (یا همان فراخوانی خواندن، تصویر یا خروجی را تکرار کند که به همان کار در حال اجرا می‌پیوندد) و تغییر را دوباره نفرستد.
+
 ## استفاده در برنامه‌نویسی
 
 </div>
@@ -111,6 +115,7 @@ project = client.create_project("Plate")
 state = client.apply_changes(project.id, [ops.add_features(
     {"id": "sk", "type": "sketch", "plane": "XY", "entities": [{"kind": "rect", "w": 80, "h": 40}]},
     {"id": "body", "type": "extrude", "sketch": "sk", "distance": 8})])
+state = client.wait_for_build(project.id, state.version)   # "running" is not a failure
 print(state.ok, project.url)
 client.export_to_file(project.id, "step", ".")
 ```
@@ -126,7 +131,6 @@ client.export_to_file(project.id, "step", ".")
 ## دانستنی‌ها
 
 - **SolidWorks و CATIA:** سامانه فایل STEP (AP242) می‌سازد و هر فایل را با دوباره‌خواندن بررسی می‌کند. باز شدن فایل‌ها در SolidWorks یا CATIA واقعی **هنوز تأیید نشده است**. خروجی `solidworks` (ماکرو) آزمایشی است و روی SolidWorks واقعی آزموده نشده.
-- **سقف‌های فعلی:** ۲۰۰ فیچر در هر سند، ۱۰۰ نسخه در هر الگو، ۲۰۰ پاره‌خط یا کمان در هر مسیر اسکچ و ۱۱۰ ثانیه برای هر ساخت.
 - استحکام و ساخت‌پذیری قطعه‌ای که دستیار طراحی می‌کند تأیید نشده است. پیش از ساخت خودتان بررسی کنید.
 
 ## مجوز
