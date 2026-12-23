@@ -36,13 +36,17 @@ The token gives access to all your projects. See [SECURITY.md](../SECURITY.md).
 ## What there is
 | | |
 |---|---|
-| Projects | `list_projects`, `create_project`, `get_project`, `rename_project`, `delete_project` |
+| Projects | `list_projects`, `create_project`, `get_project`, `rename_project` |
 | Changes | `apply_changes` (atomic, one build) with `ops.*`; `undo`, `redo`, `versions`, `restore` |
 | Build | returned by every change as `State`; `state`, `wait_for_build` |
 | Results | `geometry`, `render` (PNG; `target`/`face`/`edge`, `zoom`, `section`), `export`, `export_to_file` (with the validation report) |
 | Parts and numbers | `find`, `add`, `calculate` |
 | Checks and drawings | `check_model`, `make` |
 | Live | `events` (state, building, activity, presence) |
+
+## Deleting a project
+An agent token cannot delete a project; only you can, signed in on the [site](https://cad.soheil-dev.ir).
+`client.delete_project` raises `CadError` (status 403, code `delete_on_site`) without calling the server.
 
 ## Long builds
 A heavy part can take minutes. `apply_changes` then answers with `state.building` set (build status

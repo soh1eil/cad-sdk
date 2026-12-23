@@ -1,8 +1,9 @@
 # Security
 
 ## Your private link is a password
-A private link (`https://api.cad.soheil-dev.ir/mcp/t/<token>`) lets whoever holds it read, change,
-export and delete **all** your projects, with no further sign-in.
+A private link (`https://api.cad.soheil-dev.ir/mcp/t/<token>`) lets whoever holds it read, change and
+export **all** your projects, with no further sign-in. It cannot delete a project: only you can, signed
+in on the site. It can still remove or replace what is inside one.
 
 - Never paste it into a chat with other people, an issue, a pull request, a screenshot, a log or a commit.
 - Keep it in an environment variable (`CAD_MCP_URL`) or a local config file that Git ignores.

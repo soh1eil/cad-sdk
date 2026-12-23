@@ -1,7 +1,7 @@
 """A small gearbox input shaft: bolted gear wheel, bearings, key and the calculations.
 
     export CAD_MCP_URL=...        # your private link from the Agents page
-    python examples/gear_shaft.py [--picture out.png] [--delete]
+    python examples/gear_shaft.py [--picture out.png]
 
 The shaft and the wheel are ordinary features; screws, washers, nuts, bearings and the
 key come from the platform's part library (`add`); every strength number comes from
@@ -110,71 +110,65 @@ def show(title: str, calculator: str, answer: dict) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--picture", help="save a picture of the result here")
-    parser.add_argument("--delete", action="store_true", help="delete the project afterwards")
     args = parser.parse_args()
 
     client = Client.from_mcp_url(os.environ["CAD_MCP_URL"])
     project = client.create_project("gearbox input shaft")
-    try:
-        if not args.delete:
-            print("watch it:", project.url)
-        state = client.apply_changes(project.id, [ops.add_features(*features())])
-        state = client.wait_for_build(project.id, state.version)
-        if not state.ok:
-            raise SystemExit(f"build failed: {state.errors}")
+    print("watch it:", project.url, "(it stays in your account: delete it on the site)")
+    state = client.apply_changes(project.id, [ops.add_features(*features())])
+    state = client.wait_for_build(project.id, state.version)
+    if not state.ok:
+        raise SystemExit(f"build failed: {state.errors}")
 
-        # Many parts in one call: the screws seat themselves in the holes.
-        added = client.add(project.id, "part", items=[
-            {"id": "iso4762_socket_head", "size": "M8", "params": {"L": 35},
-             "hole": {"feature": "bolt_holes", "all": True}},
-            {"id": "deep_groove_ball_bearing", "size": "6204", "at": [30, 0, 0], "axis": "+X"},
-            {"id": "deep_groove_ball_bearing", "size": "6204", "at": [72, 0, 0], "axis": "+X"},
-            {"id": "din6885a_parallel_key", "size": "6x6", "params": {"L": 22}, "at": [15, 0, 5.5], "axis": "+Z"},
-        ])
-        for item in added["items"]:
-            note = "" if item.get("confirmed", True) else "  (dimensions from one source: check them)"
-            print("added:", item.get("added") or item, note)
-        if added["failed_items"]:
-            raise SystemExit("some parts were not added")
+    # Many parts in one call: the screws seat themselves in the holes.
+    added = client.add(project.id, "part", items=[
+        {"id": "iso4762_socket_head", "size": "M8", "params": {"L": 35},
+         "hole": {"feature": "bolt_holes", "all": True}},
+        {"id": "deep_groove_ball_bearing", "size": "6204", "at": [30, 0, 0], "axis": "+X"},
+        {"id": "deep_groove_ball_bearing", "size": "6204", "at": [72, 0, 0], "axis": "+X"},
+        {"id": "din6885a_parallel_key", "size": "6x6", "params": {"L": 22}, "at": [15, 0, 5.5], "axis": "+Z"},
+    ])
+    for item in added["items"]:
+        note = "" if item.get("confirmed", True) else "  (dimensions from one source: check them)"
+        print("added:", item.get("added") or item, note)
+    if added["failed_items"]:
+        raise SystemExit("some parts were not added")
 
-        # One part at many places. The nuts go on the face the washers report.
-        washers = client.add(project.id, "part", id="iso7089_plain_washer", size="M8", places=around(46, "-X"))
-        seat = washers["ports"]["face"]["point"][0]
-        nuts = client.add(project.id, "part", id="iso4032_hex_nut", size="M8", places=around(seat, "-X"))
-        print("added:", washers["added"])
-        print("added:", nuts["added"])
+    # One part at many places. The nuts go on the face the washers report.
+    washers = client.add(project.id, "part", id="iso7089_plain_washer", size="M8", places=around(46, "-X"))
+    seat = washers["ports"]["face"]["point"][0]
+    nuts = client.add(project.id, "part", id="iso4032_hex_nut", size="M8", places=around(seat, "-X"))
+    print("added:", washers["added"])
+    print("added:", nuts["added"])
 
-        verdicts = {}
-        for title, calculator, inputs in calculations():
-            answer = client.calculate(project.id, calculator, inputs, save_as=title)
-            verdicts[title] = show(title, calculator, answer)
-            if verdicts[title] not in ("pass", "incomplete"):
-                raise SystemExit(f"\nSTOPPED: the calculation '{title}' did not hold. Change the design or the loads.")
-        passed = sum(v == "pass" for v in verdicts.values())
-        print(f"\ncalculations: {passed} pass, {len(verdicts) - passed} incomplete (incomplete is not a pass)")
+    verdicts = {}
+    for title, calculator, inputs in calculations():
+        answer = client.calculate(project.id, calculator, inputs, save_as=title)
+        verdicts[title] = show(title, calculator, answer)
+        if verdicts[title] not in ("pass", "incomplete"):
+            raise SystemExit(f"\nSTOPPED: the calculation '{title}' did not hold. Change the design or the loads.")
+    passed = sum(v == "pass" for v in verdicts.values())
+    print(f"\ncalculations: {passed} pass, {len(verdicts) - passed} incomplete (incomplete is not a pass)")
 
-        client.call_tool("set_material", {"project_id": project.id, "materials": {"*": "steel_1045"}})
-        report = client.check_model(project.id, assertions=["interference = 0", f"holes d 9 = {2 * BOLTS}"])
-        print(f"\ncheck_model: {report['verdict']}")
-        for assertion in report["assertions"]:
-            print(f"  {assertion['assertion']}: {'holds' if assertion['ok'] else 'FAILS'}")
-        for problem in report["problems"]["items"]:
-            print(f"  {problem['severity']}: {problem['message']}")
-        for skipped in report["not_checked"]:
-            print("  NOT CHECKED:", skipped)
-        if report["verdict"] == "FAIL":
-            raise SystemExit("\nSTOPPED: the model check failed.")
-        if report["verdict"] != "PASS":
-            print("This is not a pass: tell the person what is listed as not checked.")
+    client.call_tool("set_material", {"project_id": project.id, "materials": {"*": "steel_1045"}})
+    report = client.check_model(project.id, assertions=["interference = 0", f"holes d 9 = {2 * BOLTS}"])
+    print(f"\ncheck_model: {report['verdict']}")
+    for assertion in report["assertions"]:
+        print(f"  {assertion['assertion']}: {'holds' if assertion['ok'] else 'FAILS'}")
+    for problem in report["problems"]["items"]:
+        print(f"  {problem['severity']}: {problem['message']}")
+    for skipped in report["not_checked"]:
+        print("  NOT CHECKED:", skipped)
+    if report["verdict"] == "FAIL":
+        raise SystemExit("\nSTOPPED: the model check failed.")
+    if report["verdict"] != "PASS":
+        print("This is not a pass: tell the person what is listed as not checked.")
 
-        state = client.wait_for_build(project.id)
-        props = state.build.props
-        print(f"\n{props['solids']} bodies, {props['volume_mm3']:.0f} mm3")
-        if args.picture:
-            Path(args.picture).write_bytes(client.render(project.id, "iso"))
-    finally:
-        if args.delete:
-            client.delete_project(project.id)
+    state = client.wait_for_build(project.id)
+    props = state.build.props
+    print(f"\n{props['solids']} bodies, {props['volume_mm3']:.0f} mm3")
+    if args.picture:
+        Path(args.picture).write_bytes(client.render(project.id, "iso"))
 
 
 if __name__ == "__main__":

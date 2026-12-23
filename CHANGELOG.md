@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 (2026-12-24)
+- An agent token can no longer delete a project (the server answers 403). `delete_project` /
+  `deleteProject` now always raise `CadError` (`delete_on_site`) without calling the server: delete
+  projects on the site, signed in.
+- The examples no longer take `--delete`; their projects stay in your account. The live tests keep one
+  project each and reuse it.
+
 ## 0.1.3 (2026-12-23)
 - Both clients: `find`, `add`, `calculate`, `check_model` / `checkModel` and `make`; a tool that answers
   status `running` is called again with the same arguments (`call_until_done` / `callUntilDone`).

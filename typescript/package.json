@@ -1,6 +1,6 @@
 {
   "name": "cadclient",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Typed client for the online CAD platform at cad.soheil-dev.ir",
   "license": "MIT",
   "private": true,

@@ -167,7 +167,7 @@ export async function startMock() {
     const p = projects.get(id);
     if (!p) return fail(404, "not_found", "no such project");
     if (!action) {
-      if (request.method === "DELETE") return void (projects.delete(id), reply(200, { ok: true }));
+      if (request.method === "DELETE") return fail(403, "forbidden", "delete it on the site");
       if (request.method === "PATCH") p.name = body.name;
       return reply(200, { project: view(p) });
     }

@@ -85,6 +85,10 @@ work already running. Do not send the change again, and do not report the part a
 Status `running` from a tool is not a failure: call it again with the same arguments. On `server_restarting`
 follow the hint: repeat a call that was not run; after a call that was cut off, read the project first.
 
+## Deleting
+You cannot delete a project. If the person wants one gone, tell them to delete it on the site. Do not create
+throwaway projects.
+
 ## Errors
 A failed build is still saved. Fix the named feature with `update_feature` (only the changed fields) or
 call `undo`. Read the hint; it usually names what was available.

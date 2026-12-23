@@ -127,6 +127,8 @@ not tried those.
 
 The SDKs do the repeating for you where it is safe.
 
+An agent cannot delete a project. Delete projects yourself, signed in on the site.
+
 ## Use it from code
 ```bash
 pip install "cadclient[live] @ git+https://github.com/soh1eil/cad-sdk.git#subdirectory=python"

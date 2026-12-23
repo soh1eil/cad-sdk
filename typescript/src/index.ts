@@ -230,8 +230,14 @@ export class CadClient {
   async renameProject(projectId: string, name: string): Promise<Project> {
     return (await this.json<{ project: Project }>("PATCH", this.path(projectId), { name })).project;
   }
-  async deleteProject(projectId: string): Promise<void> {
-    await this.json("DELETE", this.path(projectId));
+  /**
+   * Always rejects: an agent token cannot delete a project; only the person can, signed in
+   * on the site. Nothing is sent to the server.
+   * @deprecated
+   */
+  async deleteProject(_projectId: string): Promise<never> {
+    throw new CadError(403, "delete_on_site", "an agent token cannot delete a project",
+      "delete it on the site, signed in: https://cad.soheil-dev.ir");
   }
 
   /** The newest document with its build (waits while it is being built). */

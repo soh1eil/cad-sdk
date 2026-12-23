@@ -137,7 +137,13 @@ class Client:
         return Project.parse(self._json("PATCH", self._project(project_id), {"name": name})["project"])
 
     def delete_project(self, project_id: str) -> None:
-        self._send("DELETE", self._project(project_id))
+        """Always raises: an agent token cannot delete a project.
+
+        Only the person can, signed in on the site. Kept so that older code gets this
+        answer instead of a missing method. Nothing is sent to the server.
+        """
+        raise CadError(403, "delete_on_site", "an agent token cannot delete a project",
+                       "delete it on the site, signed in: https://cad.soheil-dev.ir")
 
     # -- the document -------------------------------------------------------
     def state(self, project_id: str) -> State:

@@ -192,8 +192,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(202, {"build": "running", "version": p["version"]}, {"Retry-After": "0.05"})
         if not action:
             if self.command == "DELETE":
-                del mock.projects[p["id"]]
-                return self.reply(200, {"ok": True})
+                return self.fail(403, "forbidden", "delete it on the site")
             if self.command == "PATCH":
                 p["name"] = body["name"]
             return self.reply(200, {"project": mock.public(p)})

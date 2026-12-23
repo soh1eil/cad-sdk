@@ -46,8 +46,15 @@ describe("cadclient against the mock", { timeout: 30_000 }, () => {
     const project = await client.createProject("براکت");
     assert.ok((await client.listProjects()).some((p) => p.id === project.id));
     assert.equal((await client.renameProject(project.id, "new")).name, "new");
-    await client.deleteProject(project.id);
-    await assert.rejects(client.state(project.id), fails(404, "not_found"));
+    await assert.rejects(client.state("p_missing"), fails(404, "not_found"));
+  });
+
+  it("leaves deleting to the person", async () => {
+    const project = await client.createProject("kept");
+    mock.control.requests.length = 0;
+    await assert.rejects(client.deleteProject(project.id), fails(403, "delete_on_site"));
+    assert.equal(mock.control.requests.length, 0);
+    assert.equal((await client.getProject(project.id)).name, "kept");
   });
 
   it("applies changes, undoes and reports errors", async () => {

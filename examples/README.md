@@ -35,10 +35,13 @@ prompts were not run one by one against an agent.
 pip install -e python
 export CAD_MCP_URL=...                       # your private link from the Agents page
 python examples/build.py 03-pipe-flange      # keeps the project so you can look at it
-python examples/build.py --all --delete      # build everything, then clean up
+python examples/build.py --all               # every part, one project each
 python examples/step_to_part.py              # upload a STEP file and rebuild it
 python examples/sub_agents.py                # two workers on one project
 python examples/gear_shaft.py                # parts from the library, calculations, checks
 python examples/step_report.py               # STEP file plus its validation report
 ```
+Every run creates a project that stays in your account. Delete the ones you do not need on the site:
+an agent token cannot delete projects.
+
 The TypeScript equivalent is `npm run example:part -- 03-pipe-flange` in [`typescript/`](../typescript).

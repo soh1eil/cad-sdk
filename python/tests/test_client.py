@@ -44,10 +44,18 @@ def test_projects(client):
     assert [p.id for p in client.list_projects()] == [project.id]
     assert client.rename_project(project.id, "new").name == "new"
     assert client.get_project(project.id).name == "new"
-    client.delete_project(project.id)
     with pytest.raises(CadError) as error:
-        client.state(project.id)
+        client.state("p_missing")
     assert error.value.code == "not_found"
+
+
+def test_delete_is_left_to_the_person(mock, client):
+    project = client.create_project("kept")
+    mock.requests.clear()
+    with pytest.raises(CadError) as error:
+        client.delete_project(project.id)
+    assert error.value.status == 403 and error.value.code == "delete_on_site" and "site" in error.value.hint
+    assert not mock.requests and client.get_project(project.id).name == "kept"
 
 
 def test_changes_undo_and_errors(client):
