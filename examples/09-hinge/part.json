@@ -1,0 +1,442 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "len",
+   "value": 70,
+   "label": "طول لولا"
+  },
+  {
+   "name": "leaf",
+   "value": 32,
+   "label": "پهنای هر لنگه از محور"
+  },
+  {
+   "name": "t",
+   "value": 3,
+   "label": "ضخامت ورق"
+  },
+  {
+   "name": "r",
+   "value": 6,
+   "label": "شعاع بند"
+  },
+  {
+   "name": "pin_d",
+   "value": 5,
+   "label": "قطر پین"
+  },
+  {
+   "name": "gap",
+   "value": 0.3,
+   "label": "لقی محوری"
+  },
+  {
+   "name": "play",
+   "value": 0.2,
+   "label": "لقی شعاعی پین"
+  },
+  {
+   "name": "seg",
+   "value": "(len - 4*gap)/5"
+  }
+ ],
+ "features": [
+  {
+   "id": "a_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "-r"
+   },
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      "(r+1+leaf)/2"
+     ],
+     "w": "len",
+     "h": "leaf-r-1"
+    },
+    {
+     "kind": "rect",
+     "at": [
+      "-len/2 + 0*(seg+gap) + seg/2",
+      "(r+1)/2"
+     ],
+     "w": "seg",
+     "h": "r+1"
+    },
+    {
+     "kind": "rect",
+     "at": [
+      "-len/2 + 2*(seg+gap) + seg/2",
+      "(r+1)/2"
+     ],
+     "w": "seg",
+     "h": "r+1"
+    },
+    {
+     "kind": "rect",
+     "at": [
+      "-len/2 + 4*(seg+gap) + seg/2",
+      "(r+1)/2"
+     ],
+     "w": "seg",
+     "h": "r+1"
+    }
+   ]
+  },
+  {
+   "id": "a_plate",
+   "type": "extrude",
+   "sketch": "a_sk",
+   "distance": "t",
+   "operation": "new"
+  },
+  {
+   "id": "a_k_sk0",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2 + 0*(seg+gap)"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "2*r"
+    }
+   ]
+  },
+  {
+   "id": "a_k0",
+   "type": "extrude",
+   "sketch": "a_k_sk0",
+   "distance": "seg"
+  },
+  {
+   "id": "a_k_sk2",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2 + 2*(seg+gap)"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "2*r"
+    }
+   ]
+  },
+  {
+   "id": "a_k2",
+   "type": "extrude",
+   "sketch": "a_k_sk2",
+   "distance": "seg"
+  },
+  {
+   "id": "a_k_sk4",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2 + 4*(seg+gap)"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "2*r"
+    }
+   ]
+  },
+  {
+   "id": "a_k4",
+   "type": "extrude",
+   "sketch": "a_k_sk4",
+   "distance": "seg"
+  },
+  {
+   "id": "b_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "-r"
+   },
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      "-(r+1+leaf)/2"
+     ],
+     "w": "len",
+     "h": "leaf-r-1"
+    },
+    {
+     "kind": "rect",
+     "at": [
+      "-len/2 + 1*(seg+gap) + seg/2",
+      "-(r+1)/2"
+     ],
+     "w": "seg",
+     "h": "r+1"
+    },
+    {
+     "kind": "rect",
+     "at": [
+      "-len/2 + 3*(seg+gap) + seg/2",
+      "-(r+1)/2"
+     ],
+     "w": "seg",
+     "h": "r+1"
+    }
+   ]
+  },
+  {
+   "id": "b_plate",
+   "type": "extrude",
+   "sketch": "b_sk",
+   "distance": "t",
+   "operation": "new"
+  },
+  {
+   "id": "b_k_sk1",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2 + 1*(seg+gap)"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "2*r"
+    }
+   ]
+  },
+  {
+   "id": "b_k1",
+   "type": "extrude",
+   "sketch": "b_k_sk1",
+   "distance": "seg"
+  },
+  {
+   "id": "b_k_sk3",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2 + 3*(seg+gap)"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "2*r"
+    }
+   ]
+  },
+  {
+   "id": "b_k3",
+   "type": "extrude",
+   "sketch": "b_k_sk3",
+   "distance": "seg"
+  },
+  {
+   "id": "bore_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2-1"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "pin_d+2*play"
+    }
+   ]
+  },
+  {
+   "id": "bore",
+   "type": "extrude",
+   "sketch": "bore_sk",
+   "distance": "len+2",
+   "operation": "cut"
+  },
+  {
+   "id": "screw_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "-r"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      "-len/2+10",
+      "(r+leaf)/2+1"
+     ],
+     "d": 4.5
+    },
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      "(r+leaf)/2+1"
+     ],
+     "d": 4.5
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "len/2-10",
+      "(r+leaf)/2+1"
+     ],
+     "d": 4.5
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "-len/2+10",
+      "-(r+leaf)/2+1"
+     ],
+     "d": 4.5
+    },
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      "-(r+leaf)/2+1"
+     ],
+     "d": 4.5
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "len/2-10",
+      "-(r+leaf)/2+1"
+     ],
+     "d": 4.5
+    }
+   ]
+  },
+  {
+   "id": "screw_holes",
+   "type": "extrude",
+   "sketch": "screw_sk",
+   "through_all": true,
+   "operation": "cut"
+  },
+  {
+   "id": "screw_csk",
+   "type": "chamfer",
+   "edges": {
+    "near": [
+     [
+      "-len/2+10 + 2.25",
+      "(r+leaf)/2+1",
+      "-r+t"
+     ],
+     [
+      2.25,
+      "(r+leaf)/2+1",
+      "-r+t"
+     ],
+     [
+      "len/2-10 + 2.25",
+      "(r+leaf)/2+1",
+      "-r+t"
+     ],
+     [
+      "-len/2+10 + 2.25",
+      "-(r+leaf)/2+1",
+      "-r+t"
+     ],
+     [
+      2.25,
+      "-(r+leaf)/2+1",
+      "-r+t"
+     ],
+     [
+      "len/2-10 + 2.25",
+      "-(r+leaf)/2+1",
+      "-r+t"
+     ]
+    ]
+   },
+   "distance": 1.8
+  },
+  {
+   "id": "head_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2-2.2"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": 9
+    }
+   ]
+  },
+  {
+   "id": "head",
+   "type": "extrude",
+   "sketch": "head_sk",
+   "distance": 2,
+   "operation": "new"
+  },
+  {
+   "id": "pin_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "YZ",
+    "offset": "-len/2-0.2"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "pin_d"
+    }
+   ]
+  },
+  {
+   "id": "pin",
+   "type": "extrude",
+   "sketch": "pin_sk",
+   "distance": "len+0.2"
+  }
+ ]
+}

@@ -1,0 +1,259 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "od",
+   "value": 90,
+   "label": "قطر بیرونی"
+  },
+  {
+   "name": "width",
+   "value": 22,
+   "label": "پهنا"
+  },
+  {
+   "name": "bore",
+   "value": 20,
+   "label": "قطر سوراخ محور"
+  },
+  {
+   "name": "hub_d",
+   "value": 36,
+   "label": "قطر توپی"
+  },
+  {
+   "name": "groove_top",
+   "value": 13,
+   "label": "دهانه شیار"
+  },
+  {
+   "name": "groove_depth",
+   "value": 11,
+   "label": "عمق شیار"
+  },
+  {
+   "name": "flank",
+   "value": 19,
+   "label": "زاویه پهلوی شیار (درجه)"
+  },
+  {
+   "name": "groove_bottom",
+   "value": "groove_top - 2*groove_depth*tan(flank)"
+  },
+  {
+   "name": "web_od",
+   "value": "od - 2*groove_depth - 8"
+  },
+  {
+   "name": "pocket",
+   "value": 6,
+   "label": "عمق گودی هر طرف"
+  }
+ ],
+ "features": [
+  {
+   "id": "half_sk",
+   "type": "sketch",
+   "plane": "XZ",
+   "entities": [
+    {
+     "kind": "path",
+     "start": [
+      "bore/2",
+      0
+     ],
+     "segments": [
+      {
+       "to": [
+        "od/2",
+        0
+       ]
+      },
+      {
+       "to": [
+        "od/2",
+        "(width-groove_top)/2"
+       ]
+      },
+      {
+       "to": [
+        "od/2-groove_depth",
+        "(width-groove_bottom)/2"
+       ]
+      },
+      {
+       "to": [
+        "od/2-groove_depth",
+        "(width+groove_bottom)/2"
+       ]
+      },
+      {
+       "to": [
+        "od/2",
+        "(width+groove_top)/2"
+       ]
+      },
+      {
+       "to": [
+        "od/2",
+        "width"
+       ]
+      },
+      {
+       "to": [
+        "bore/2",
+        "width"
+       ]
+      }
+     ],
+     "closed": true
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "type": "revolve",
+   "sketch": "half_sk",
+   "axis": "Z",
+   "operation": "new"
+  },
+  {
+   "id": "top_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "width"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "web_od"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "hub_d",
+     "mode": "subtract"
+    }
+   ]
+  },
+  {
+   "id": "top_pocket",
+   "type": "extrude",
+   "sketch": "top_sk",
+   "distance": "pocket",
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "bot_sk",
+   "type": "sketch",
+   "plane": "XY",
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "web_od"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "hub_d",
+     "mode": "subtract"
+    }
+   ]
+  },
+  {
+   "id": "bot_pocket",
+   "type": "extrude",
+   "sketch": "bot_sk",
+   "distance": "pocket",
+   "operation": "cut"
+  },
+  {
+   "id": "light_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "width"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      "(web_od+hub_d)/4",
+      0
+     ],
+     "d": 9
+    }
+   ]
+  },
+  {
+   "id": "light",
+   "type": "extrude",
+   "sketch": "light_sk",
+   "through_all": true,
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "lights",
+   "type": "pattern_circular",
+   "features": [
+    "light"
+   ],
+   "axis": "Z",
+   "count": 6
+  },
+  {
+   "id": "key_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "width"
+   },
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      "bore/2",
+      0
+     ],
+     "w": 5.6,
+     "h": 6
+    }
+   ]
+  },
+  {
+   "id": "keyway",
+   "type": "extrude",
+   "sketch": "key_sk",
+   "through_all": true,
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "rim",
+   "type": "chamfer",
+   "edges": {
+    "type": "circle",
+    "d": "od"
+   },
+   "distance": 1
+  }
+ ]
+}

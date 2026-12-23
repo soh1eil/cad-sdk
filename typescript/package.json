@@ -1,0 +1,22 @@
+{
+  "name": "cadclient",
+  "version": "0.1.0",
+  "description": "Typed client for the online CAD platform at cad.soheil-dev.ir",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "exports": { ".": { "types": "./dist/src/index.d.ts", "default": "./dist/src/index.js" } },
+  "files": ["dist/src", "src"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/client.test.js",
+    "test:live": "npm run build && node --test dist/test/live.test.js",
+    "example": "npm run build && node dist/examples/bracket.js",
+    "example:part": "npm run build && node dist/examples/build.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5.9"
+  }
+}

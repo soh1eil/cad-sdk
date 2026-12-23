@@ -1,0 +1,257 @@
+"""The client. Only the standard library is needed; live events need `websockets`."""
+from __future__ import annotations
+
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Iterator, Sequence
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from .models import Export, Project, State
+
+DEFAULT_URL = "https://api.cad.soheil-dev.ir"
+
+
+class CadError(Exception):
+    """An answer other than success. `hint` says how to fix the request."""
+
+    def __init__(self, status: int, code: str, message: str, hint: str = ""):
+        super().__init__(f"{message} ({hint})" if hint else message)
+        self.status = status
+        self.code = code
+        self.message = message
+        self.hint = hint
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The API never redirects, and a redirect must not carry the token elsewhere."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _error(status: int, body: bytes) -> CadError:
+    try:
+        error = json.loads(body)["error"]
+        return CadError(status, error["code"], error["message"], error.get("hint", ""))
+    except (ValueError, KeyError, TypeError):
+        return CadError(status, "http_error", f"the server answered {status}")
+
+
+def _filename(disposition: str, fallback: str) -> str:
+    """The name from Content-Disposition, never a path."""
+    marker = "filename*=UTF-8''"
+    name = urllib.parse.unquote(disposition.split(marker, 1)[1]) if marker in disposition else fallback
+    name = name.replace("\\", "/").rsplit("/", 1)[-1]
+    return name if name not in ("", ".", "..") else fallback
+
+
+class Client:
+    """A connection with one agent token (from the Agents page of the site)."""
+
+    def __init__(self, token: str, base_url: str = DEFAULT_URL, *, timeout: float = 150.0):
+        self._token = token
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+
+    @classmethod
+    def from_mcp_url(cls, mcp_url: str, **kwargs: Any) -> Client:
+        """Accepts the link the site shows: https://host/mcp/t/<token>."""
+        base, marker, token = mcp_url.strip().partition("/mcp/t/")
+        if not marker or not token:
+            raise ValueError("expected a link of the form https://host/mcp/t/<token>")
+        return cls(token.strip("/"), base, **kwargs)
+
+    def __repr__(self) -> str:  # never shows the token
+        return f"Client(base_url={self.base_url!r})"
+
+    # -- transport ----------------------------------------------------------
+    def _send(self, method: str, path: str, body: Any = None) -> tuple[Any, bytes]:
+        headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
+        data = None
+        if body is not None:
+            data = json.dumps(body, allow_nan=False).encode()
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
+        for attempt in range(4):
+            try:
+                with _OPENER.open(request, timeout=self.timeout) as response:
+                    return response.headers, response.read()
+            except urllib.error.HTTPError as e:
+                # A refused request was not carried out, so it is safe to repeat.
+                if e.code == 429 and attempt < 3:
+                    time.sleep(min(float(e.headers.get("Retry-After") or 5), 15))
+                    continue
+                raise _error(e.code, e.read()) from None
+        raise AssertionError("unreachable")
+
+    def _json(self, method: str, path: str, body: Any = None) -> Any:
+        return json.loads(self._send(method, path, body)[1])
+
+    @staticmethod
+    def _project(project_id: str, suffix: str = "") -> str:
+        return f"/api/projects/{urllib.parse.quote(project_id, safe='')}{suffix}"
+
+    # -- projects -----------------------------------------------------------
+    def list_projects(self) -> list[Project]:
+        return [Project.parse(p) for p in self._json("GET", "/api/projects")["projects"]]
+
+    def create_project(self, name: str) -> Project:
+        return Project.parse(self._json("POST", "/api/projects", {"name": name})["project"])
+
+    def get_project(self, project_id: str) -> Project:
+        return Project.parse(self._json("GET", self._project(project_id))["project"])
+
+    def rename_project(self, project_id: str, name: str) -> Project:
+        return Project.parse(self._json("PATCH", self._project(project_id), {"name": name})["project"])
+
+    def delete_project(self, project_id: str) -> None:
+        self._send("DELETE", self._project(project_id))
+
+    # -- the document -------------------------------------------------------
+    def state(self, project_id: str) -> State:
+        """The newest document with its build (waits while it is being built)."""
+        return State.parse(self._json("GET", self._project(project_id, "/state")))
+
+    def apply_changes(self, project_id: str, operations: Sequence[dict[str, Any]], *,
+                      base_version: int | None = None) -> State:
+        """All operations or none, one new version, one build. See `cadclient.ops`.
+
+        With base_version the call fails (CadError code "version_conflict") if
+        someone else edited in the meantime. A failing build is still saved:
+        check `state.ok` and `state.errors`.
+        """
+        body: dict[str, Any] = {"ops": list(operations)}
+        if base_version is not None:
+            body["base_version"] = base_version
+        return State.parse(self._json("POST", self._project(project_id, "/ops"), body))
+
+    def wait_for_build(self, project_id: str, version: int | None = None, *, timeout: float = 180.0) -> State:
+        """Waits until at least `version` is built, e.g. one announced by another editor."""
+        deadline = time.monotonic() + timeout
+        while True:
+            state = self.state(project_id)
+            unavailable = state.build.error and state.build.error.get("code") == "engine_unavailable"
+            if not unavailable and (version is None or state.version >= version):
+                return state
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"version {version} of {project_id} was not built within {timeout} s")
+            time.sleep(1.0)
+
+    def undo(self, project_id: str) -> State:
+        return State.parse(self._json("POST", self._project(project_id, "/undo"), {}))
+
+    def redo(self, project_id: str) -> State:
+        return State.parse(self._json("POST", self._project(project_id, "/redo"), {}))
+
+    def versions(self, project_id: str) -> list[dict[str, Any]]:
+        return self._json("GET", self._project(project_id, "/versions"))["versions"]
+
+    def restore(self, project_id: str, version: int) -> State:
+        return State.parse(self._json("POST", self._project(project_id, "/restore"), {"version": version}))
+
+    # -- results ------------------------------------------------------------
+    def geometry(self, project_id: str) -> dict[str, list[dict[str, Any]]]:
+        """Faces and edges with centres, normals, radii and the feature that made them."""
+        return self._json("GET", self._project(project_id, "/geometry"))
+
+    def render(self, project_id: str, view: str = "iso", *, width: int = 1000, height: int = 750,
+               target: Sequence[float] | None = None, face: dict[str, Any] | None = None,
+               edge: dict[str, Any] | None = None, zoom: float | None = None,
+               section: dict[str, Any] | None = None) -> bytes:
+        """A shaded PNG. view: iso, front, top, right, back, left or bottom.
+
+        The whole part fills the picture. For a detail, centre it with one of
+        `target` [x, y, z], `face` or `edge` (selectors) and magnify with `zoom`
+        (0.1 to 50). `section` {"plane": "XY"|"XZ"|"YZ", "offset": mm, "flip": bool}
+        cuts away the half facing the viewer, or the other one with flip.
+        """
+        fields: dict[str, Any] = {"view": view, "width": width, "height": height}
+        options = {"target": target, "face": face, "edge": edge, "zoom": zoom, "section": section}
+        fields.update({k: json.dumps(v, allow_nan=False) for k, v in options.items() if v is not None})
+        query = urllib.parse.urlencode(fields)
+        return self._send("GET", self._project(project_id, f"/render?{query}"))[1]
+
+    def export(self, project_id: str, fmt: str) -> Export:
+        """The file in memory together with its validation report.
+
+        fmt: step, stl, 3mf, glb, brep, dxf, svg, json or solidworks.
+        """
+        path = self._project(project_id, f"/export/{urllib.parse.quote(fmt, safe='')}")
+        for _ in range(3):
+            headers, data = self._send("GET", path)
+            version = int(headers["X-Version"])
+            if headers.get("X-Export-Report"):
+                report = json.loads(headers["X-Export-Report"])
+            else:  # too long for a header
+                report_headers, body = self._send("GET", path + "/report")
+                if int(report_headers["X-Version"]) != version:
+                    continue  # edited in between: take both again
+                report = json.loads(body)
+            name = _filename(headers.get("Content-Disposition", ""), f"part.{fmt}")
+            return Export(name, headers.get("Content-Type", "application/octet-stream"), data, report, version)
+        raise CadError(409, "version_conflict", "the project kept changing while it was exported")
+
+    def export_to_file(self, project_id: str, fmt: str, path: str | Path = ".") -> Export:
+        """Writes the export to `path` (a file, or a directory to use the server's name)."""
+        result = self.export(project_id, fmt)
+        target = Path(path)
+        if target.is_dir():
+            target = target / result.filename
+        target.write_bytes(result.data)
+        return replace(result, path=target)
+
+    # -- live ---------------------------------------------------------------
+    def events(self, project_id: str, *, timeout: float | None = None) -> EventStream:
+        """Live events of a project: "state", "building", "activity", "presence".
+
+        Use as a context manager and iterate. The first "state" is the current
+        one. Iteration ends when the server closes the stream (project deleted,
+        token revoked, restart). `timeout` bounds the wait for each event.
+        """
+        try:
+            from websockets.exceptions import InvalidStatus
+            from websockets.sync.client import connect
+        except ImportError as e:  # pragma: no cover
+            raise ImportError("live events need the websockets package: pip install 'cadclient[live]'") from e
+        scheme, _, rest = self.base_url.partition("://")
+        url = f"{'wss' if scheme == 'https' else 'ws'}://{rest}{self._project(project_id, '/live')}"
+        try:
+            # Entered by hand: the stream outlives this function, EventStream closes it.
+            socket = connect(url, additional_headers={"Authorization": f"Bearer {self._token}"},
+                             max_size=None).__enter__()
+        except InvalidStatus as e:
+            raise _error(e.response.status_code, e.response.body or b"") from None
+        return EventStream(socket, timeout)
+
+
+class EventStream:
+    def __init__(self, socket: Any, timeout: float | None):
+        self._socket = socket
+        self._timeout = timeout
+
+    def __enter__(self) -> EventStream:
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self._socket.close()
+
+    def __iter__(self) -> Iterator[dict[str, Any]]:
+        from websockets.exceptions import ConnectionClosed
+
+        while True:
+            try:
+                message = self._socket.recv(timeout=self._timeout)
+            except ConnectionClosed:
+                return
+            yield json.loads(message)

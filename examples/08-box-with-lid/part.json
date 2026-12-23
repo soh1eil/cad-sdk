@@ -1,0 +1,376 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "w",
+   "value": 100,
+   "label": "طول"
+  },
+  {
+   "name": "d",
+   "value": 68,
+   "label": "عرض"
+  },
+  {
+   "name": "h",
+   "value": 32,
+   "label": "ارتفاع"
+  },
+  {
+   "name": "wall",
+   "value": 2.4,
+   "label": "ضخامت دیواره"
+  },
+  {
+   "name": "corner",
+   "value": 9,
+   "label": "شعاع گوشه"
+  },
+  {
+   "name": "boss_d",
+   "value": 8,
+   "label": "قطر پایه"
+  },
+  {
+   "name": "vents",
+   "value": 7,
+   "label": "تعداد شیار"
+  },
+  {
+   "name": "lid_t",
+   "value": 2.4,
+   "label": "ضخامت در"
+  },
+  {
+   "name": "lift",
+   "value": 18,
+   "label": "فاصله نمایشی در"
+  },
+  {
+   "name": "fit",
+   "value": 0.2,
+   "label": "لقی لبه در"
+  }
+ ],
+ "features": [
+  {
+   "id": "outline",
+   "type": "sketch",
+   "name": "Outline",
+   "plane": "XY",
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      0
+     ],
+     "w": "w",
+     "h": "d",
+     "r": "corner"
+    }
+   ]
+  },
+  {
+   "id": "block",
+   "type": "extrude",
+   "name": "Block",
+   "sketch": "outline",
+   "distance": "h",
+   "operation": "new"
+  },
+  {
+   "id": "soft",
+   "type": "fillet",
+   "name": "Bottom edge radius",
+   "edges": {
+    "faces": {
+     "side": "-Z"
+    }
+   },
+   "radius": 3
+  },
+  {
+   "id": "hollow",
+   "type": "shell",
+   "name": "Shell",
+   "open_faces": {
+    "side": "+Z"
+   },
+   "thickness": "wall"
+  },
+  {
+   "id": "boss_sk",
+   "type": "sketch",
+   "name": "Boss positions",
+   "plane": {
+    "base": "XY",
+    "offset": "wall"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      "(w/2 - 10)",
+      "(d/2 - 10)"
+     ],
+     "d": "boss_d"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "(w/2 - 10)",
+      "-(d/2 - 10)"
+     ],
+     "d": "boss_d"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "-(w/2 - 10)",
+      "(d/2 - 10)"
+     ],
+     "d": "boss_d"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "-(w/2 - 10)",
+      "-(d/2 - 10)"
+     ],
+     "d": "boss_d"
+    }
+   ]
+  },
+  {
+   "id": "bosses",
+   "type": "extrude",
+   "name": "Screw bosses",
+   "sketch": "boss_sk",
+   "distance": "h - wall - 4"
+  },
+  {
+   "id": "pilot_sk",
+   "type": "sketch",
+   "name": "Pilot holes",
+   "plane": {
+    "base": "XY",
+    "offset": "h - 4"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      "(w/2 - 10)",
+      "(d/2 - 10)"
+     ],
+     "d": 3.2
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "(w/2 - 10)",
+      "-(d/2 - 10)"
+     ],
+     "d": 3.2
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "-(w/2 - 10)",
+      "(d/2 - 10)"
+     ],
+     "d": 3.2
+    },
+    {
+     "kind": "circle",
+     "at": [
+      "-(w/2 - 10)",
+      "-(d/2 - 10)"
+     ],
+     "d": 3.2
+    }
+   ]
+  },
+  {
+   "id": "pilots",
+   "type": "extrude",
+   "name": "Pilot holes cut",
+   "sketch": "pilot_sk",
+   "distance": 12,
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "vent_sk",
+   "type": "sketch",
+   "name": "Vent slot",
+   "plane": {
+    "base": "YZ",
+    "offset": "w/2"
+   },
+   "entities": [
+    {
+     "kind": "slot",
+     "at": [
+      "-(vents-1)*3",
+      "h*0.55"
+     ],
+     "length": 10,
+     "d": 2.6,
+     "angle": 90
+    }
+   ]
+  },
+  {
+   "id": "vent",
+   "type": "extrude",
+   "name": "Vent cut",
+   "sketch": "vent_sk",
+   "distance": "wall + 1",
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "vent_row",
+   "type": "pattern_linear",
+   "name": "Vent row",
+   "features": [
+    "vent"
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "count": "vents",
+   "spacing": 6
+  },
+  {
+   "id": "port_sk",
+   "type": "sketch",
+   "name": "USB port",
+   "plane": {
+    "base": "XZ",
+    "offset": "d/2"
+   },
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      "wall + 9"
+     ],
+     "w": 13,
+     "h": 7,
+     "r": 2
+    }
+   ]
+  },
+  {
+   "id": "port",
+   "type": "extrude",
+   "name": "Port cut",
+   "sketch": "port_sk",
+   "distance": "wall + 1",
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "lid_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "h+lift"
+   },
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      0
+     ],
+     "w": "w",
+     "h": "d",
+     "r": "corner"
+    }
+   ]
+  },
+  {
+   "id": "lid",
+   "type": "extrude",
+   "sketch": "lid_sk",
+   "distance": "lid_t",
+   "operation": "new"
+  },
+  {
+   "id": "lip_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "h+lift"
+   },
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      0
+     ],
+     "w": "w-2*wall-2*fit",
+     "h": "d-2*wall-2*fit",
+     "r": "corner-wall-fit"
+    },
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      0
+     ],
+     "w": "w-2*wall-2*fit-3",
+     "h": "d-2*wall-2*fit-3",
+     "r": "corner-wall-fit-1.5",
+     "mode": "subtract"
+    }
+   ]
+  },
+  {
+   "id": "lip",
+   "type": "extrude",
+   "sketch": "lip_sk",
+   "distance": 3,
+   "direction": "reverse"
+  },
+  {
+   "id": "lid_holes",
+   "type": "hole",
+   "face": {
+    "side": "+Z"
+   },
+   "points": [
+    [
+     "w/2-10",
+     "d/2-10"
+    ],
+    [
+     "w/2-10",
+     "-(d/2-10)"
+    ],
+    [
+     "-(w/2-10)",
+     "d/2-10"
+    ],
+    [
+     "-(w/2-10)",
+     "-(d/2-10)"
+    ]
+   ],
+   "d": 3.6,
+   "through_all": true,
+   "style": "countersink",
+   "cs_d": 6.5,
+   "cs_angle": 90
+  }
+ ]
+}

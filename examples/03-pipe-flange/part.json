@@ -1,0 +1,172 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "od",
+   "value": 120,
+   "label": "قطر بیرونی"
+  },
+  {
+   "name": "bore",
+   "value": 42,
+   "label": "قطر داخلی"
+  },
+  {
+   "name": "pcd",
+   "value": 92,
+   "label": "قطر دایره پیچ"
+  },
+  {
+   "name": "bolts",
+   "value": 6,
+   "label": "تعداد پیچ"
+  },
+  {
+   "name": "bolt_d",
+   "value": 11,
+   "label": "قطر سوراخ پیچ"
+  },
+  {
+   "name": "plate",
+   "value": 14,
+   "label": "ضخامت فلنج"
+  },
+  {
+   "name": "hub_d",
+   "value": 66,
+   "label": "قطر گلویی"
+  },
+  {
+   "name": "hub_h",
+   "value": 32,
+   "label": "ارتفاع کل"
+  }
+ ],
+ "features": [
+  {
+   "id": "profile",
+   "type": "sketch",
+   "name": "Half section",
+   "plane": "XZ",
+   "entities": [
+    {
+     "kind": "path",
+     "start": [
+      "bore/2",
+      0
+     ],
+     "segments": [
+      {
+       "to": [
+        "od/2",
+        0
+       ]
+      },
+      {
+       "to": [
+        "od/2",
+        "plate"
+       ]
+      },
+      {
+       "to": [
+        "hub_d/2",
+        "plate"
+       ]
+      },
+      {
+       "to": [
+        "hub_d/2",
+        "hub_h"
+       ]
+      },
+      {
+       "to": [
+        "bore/2",
+        "hub_h"
+       ]
+      }
+     ],
+     "closed": true
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "type": "revolve",
+   "name": "Flange body",
+   "sketch": "profile",
+   "axis": "Z",
+   "operation": "new"
+  },
+  {
+   "id": "bolt",
+   "type": "hole",
+   "name": "Bolt hole",
+   "face": {
+    "near": [
+     "pcd/2",
+     0,
+     "plate"
+    ]
+   },
+   "points": [
+    [
+     "pcd/2",
+     0
+    ]
+   ],
+   "d": "bolt_d",
+   "through_all": true,
+   "style": "counterbore",
+   "cb_d": "bolt_d*1.7",
+   "cb_depth": 4
+  },
+  {
+   "id": "bolt_circle",
+   "type": "pattern_circular",
+   "name": "Bolt circle",
+   "features": [
+    "bolt"
+   ],
+   "axis": "Z",
+   "count": "bolts"
+  },
+  {
+   "id": "neck_r",
+   "type": "fillet",
+   "name": "Neck fillet",
+   "edges": {
+    "type": "circle",
+    "d": "hub_d",
+    "near": [
+     "hub_d/2",
+     0,
+     "plate"
+    ]
+   },
+   "radius": 3
+  },
+  {
+   "id": "outer_ch",
+   "type": "chamfer",
+   "name": "Rim chamfer",
+   "edges": {
+    "type": "circle",
+    "d": "od"
+   },
+   "distance": 1.5
+  },
+  {
+   "id": "bore_ch",
+   "type": "chamfer",
+   "name": "Bore chamfer",
+   "edges": {
+    "type": "circle",
+    "d": "bore"
+   },
+   "distance": 2
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cadclient"
+version = "0.1.0"
+description = "Typed client for the online CAD platform at cad.soheil-dev.ir"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = []
+# Not for any registry yet.
+classifiers = ["Private :: Do Not Upload"]
+
+[project.optional-dependencies]
+live = ["websockets>=13"]
+test = ["pytest>=8", "websockets>=13"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cadclient"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]

@@ -1,0 +1,189 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "d1",
+   "value": 25,
+   "label": "قطر سر"
+  },
+  {
+   "name": "d2",
+   "value": 36,
+   "label": "قطر میانی"
+  },
+  {
+   "name": "d3",
+   "value": 22,
+   "label": "قطر انتها"
+  },
+  {
+   "name": "l1",
+   "value": 35,
+   "label": "طول سر"
+  },
+  {
+   "name": "l2",
+   "value": 55,
+   "label": "طول میانی"
+  },
+  {
+   "name": "l3",
+   "value": 30,
+   "label": "طول انتها"
+  },
+  {
+   "name": "key_w",
+   "value": 10,
+   "label": "عرض خار"
+  },
+  {
+   "name": "key_t",
+   "value": 5,
+   "label": "عمق خار"
+  },
+  {
+   "name": "key_l",
+   "value": 38,
+   "label": "طول خار"
+  }
+ ],
+ "features": [
+  {
+   "id": "profile",
+   "type": "sketch",
+   "name": "Shaft section",
+   "plane": "XY",
+   "entities": [
+    {
+     "kind": "path",
+     "start": [
+      0,
+      0
+     ],
+     "segments": [
+      {
+       "to": [
+        "l1+l2+l3",
+        0
+       ]
+      },
+      {
+       "to": [
+        "l1+l2+l3",
+        "d3/2"
+       ]
+      },
+      {
+       "to": [
+        "l1+l2",
+        "d3/2"
+       ]
+      },
+      {
+       "to": [
+        "l1+l2",
+        "d2/2"
+       ]
+      },
+      {
+       "to": [
+        "l1",
+        "d2/2"
+       ]
+      },
+      {
+       "to": [
+        "l1",
+        "d1/2"
+       ]
+      },
+      {
+       "to": [
+        0,
+        "d1/2"
+       ]
+      }
+     ],
+     "closed": true
+    }
+   ]
+  },
+  {
+   "id": "shaft",
+   "type": "revolve",
+   "name": "Turned shaft",
+   "sketch": "profile",
+   "axis": "X",
+   "operation": "new"
+  },
+  {
+   "id": "key_sk",
+   "type": "sketch",
+   "name": "Keyway outline",
+   "plane": {
+    "base": "XY",
+    "offset": "d2/2 - key_t"
+   },
+   "entities": [
+    {
+     "kind": "slot",
+     "at": [
+      "l1 + l2/2",
+      0
+     ],
+     "length": "key_l - key_w",
+     "d": "key_w"
+    }
+   ]
+  },
+  {
+   "id": "keyway",
+   "type": "extrude",
+   "name": "Keyway",
+   "sketch": "key_sk",
+   "distance": "key_t + 1",
+   "operation": "cut"
+  },
+  {
+   "id": "steps_r",
+   "type": "fillet",
+   "name": "Step fillets",
+   "edges": {
+    "near": [
+     [
+      "l1",
+      "d1/2",
+      0
+     ],
+     [
+      "l1+l2",
+      "d3/2",
+      0
+     ]
+    ]
+   },
+   "radius": 1.5
+  },
+  {
+   "id": "ends",
+   "type": "chamfer",
+   "name": "End chamfers",
+   "edges": {
+    "near": [
+     [
+      0,
+      "d1/2",
+      0
+     ],
+     [
+      "l1+l2+l3",
+      "d3/2",
+      0
+     ]
+    ]
+   },
+   "distance": 1.5
+  }
+ ]
+}

@@ -1,0 +1,267 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "brg_d",
+   "value": 47,
+   "label": "قطر بیرونی بلبرینگ"
+  },
+  {
+   "name": "brg_w",
+   "value": 14,
+   "label": "پهنای بلبرینگ"
+  },
+  {
+   "name": "shaft_clear",
+   "value": 34,
+   "label": "قطر عبور شفت"
+  },
+  {
+   "name": "axis_h",
+   "value": 45,
+   "label": "ارتفاع محور"
+  },
+  {
+   "name": "boss_r",
+   "value": 35,
+   "label": "شعاع بدنه"
+  },
+  {
+   "name": "depth",
+   "value": 30,
+   "label": "عمق بدنه"
+  },
+  {
+   "name": "base_w",
+   "value": 124,
+   "label": "طول پایه"
+  },
+  {
+   "name": "base_d",
+   "value": 40,
+   "label": "عرض پایه"
+  },
+  {
+   "name": "base_t",
+   "value": 14,
+   "label": "ضخامت پایه"
+  }
+ ],
+ "features": [
+  {
+   "id": "base_sk",
+   "type": "sketch",
+   "plane": "XY",
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      0
+     ],
+     "w": "base_w",
+     "h": "base_d",
+     "r": 6
+    }
+   ]
+  },
+  {
+   "id": "base",
+   "type": "extrude",
+   "sketch": "base_sk",
+   "distance": "base_t",
+   "operation": "new"
+  },
+  {
+   "id": "boss_sk",
+   "type": "sketch",
+   "plane": "XZ",
+   "entities": [
+    {
+     "kind": "path",
+     "start": [
+      "-boss_r",
+      "base_t-2"
+     ],
+     "segments": [
+      {
+       "to": [
+        "boss_r",
+        "base_t-2"
+       ]
+      },
+      {
+       "to": [
+        "boss_r",
+        "axis_h"
+       ]
+      },
+      {
+       "to": [
+        "-boss_r",
+        "axis_h"
+       ],
+       "via": [
+        0,
+        "axis_h+boss_r"
+       ]
+      }
+     ],
+     "closed": true
+    }
+   ]
+  },
+  {
+   "id": "boss",
+   "type": "extrude",
+   "sketch": "boss_sk",
+   "distance": "depth",
+   "direction": "both"
+  },
+  {
+   "id": "junction",
+   "type": "fillet",
+   "edges": {
+    "near": [
+     [
+      "boss_r",
+      0,
+      "base_t"
+     ],
+     [
+      "-boss_r",
+      0,
+      "base_t"
+     ]
+    ]
+   },
+   "radius": 6
+  },
+  {
+   "id": "seat_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XZ",
+    "offset": "depth/2"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      "axis_h"
+     ],
+     "d": "brg_d"
+    }
+   ]
+  },
+  {
+   "id": "seat",
+   "type": "extrude",
+   "sketch": "seat_sk",
+   "distance": "brg_w",
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "bore_sk",
+   "type": "sketch",
+   "plane": "XZ",
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      "axis_h"
+     ],
+     "d": "shaft_clear"
+    }
+   ]
+  },
+  {
+   "id": "bore",
+   "type": "extrude",
+   "sketch": "bore_sk",
+   "distance": "depth+2",
+   "direction": "both",
+   "operation": "cut"
+  },
+  {
+   "id": "slot_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "base_t"
+   },
+   "entities": [
+    {
+     "kind": "slot",
+     "at": [
+      "base_w/2-12",
+      0
+     ],
+     "length": 5,
+     "d": 11
+    },
+    {
+     "kind": "slot",
+     "at": [
+      "-(base_w/2-12)",
+      0
+     ],
+     "length": 5,
+     "d": 11
+    }
+   ]
+  },
+  {
+   "id": "slots",
+   "type": "extrude",
+   "sketch": "slot_sk",
+   "through_all": true,
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "oil_sk",
+   "type": "sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "axis_h+boss_r+1"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      "depth/2-brg_w/2"
+     ],
+     "d": 5
+    }
+   ]
+  },
+  {
+   "id": "oil",
+   "type": "extrude",
+   "sketch": "oil_sk",
+   "distance": "boss_r+1-brg_d/2+2",
+   "direction": "reverse",
+   "operation": "cut"
+  },
+  {
+   "id": "seat_lead",
+   "type": "chamfer",
+   "edges": {
+    "type": "circle",
+    "d": "brg_d",
+    "near": [
+     0,
+     "-depth/2",
+     "axis_h+brg_d/2"
+    ]
+   },
+   "distance": 0.8
+  }
+ ]
+}

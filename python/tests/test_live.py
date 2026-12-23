@@ -1,0 +1,31 @@
+"""Optional test against the real platform: set CAD_MCP_URL to your private link.
+
+It creates one project, checks the build and the STEP file, and deletes that project.
+"""
+import os
+
+import pytest
+
+from cadclient import Client, ops
+
+pytestmark = pytest.mark.skipif(not os.environ.get("CAD_MCP_URL"), reason="CAD_MCP_URL is not set")
+
+
+def test_build_render_export(tmp_path):
+    client = Client.from_mcp_url(os.environ["CAD_MCP_URL"])
+    project = client.create_project("sdk live test")
+    try:
+        state = client.apply_changes(project.id, [
+            ops.set_parameters(w=80),
+            ops.add_features(
+                {"id": "sk", "type": "sketch", "plane": "XY", "entities": [{"kind": "rect", "w": "w", "h": 40}]},
+                {"id": "body", "type": "extrude", "sketch": "sk", "distance": 8}),
+        ])
+        assert state.ok, state.errors
+        assert state.build.props["solids"] == 1
+        assert state.build.props["bbox"]["size"] == pytest.approx([80, 40, 8])
+        assert client.render(project.id, width=320, height=240).startswith(b"\x89PNG")
+        export = client.export_to_file(project.id, "step", tmp_path)
+        assert export.report["ok"] and export.path.read_bytes().startswith(b"ISO-10303-21")
+    finally:
+        client.delete_project(project.id)

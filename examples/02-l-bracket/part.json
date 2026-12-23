@@ -1,0 +1,230 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "length",
+   "value": 80,
+   "label": "طول کف"
+  },
+  {
+   "name": "height",
+   "value": 60,
+   "label": "ارتفاع"
+  },
+  {
+   "name": "width",
+   "value": 50,
+   "label": "پهنا"
+  },
+  {
+   "name": "thickness",
+   "value": 8,
+   "label": "ضخامت"
+  },
+  {
+   "name": "hole_d",
+   "value": 8.4,
+   "label": "قطر سوراخ"
+  },
+  {
+   "name": "rib",
+   "value": 22,
+   "label": "اندازه تقویتی"
+  }
+ ],
+ "features": [
+  {
+   "id": "profile",
+   "type": "sketch",
+   "name": "L profile",
+   "plane": "XZ",
+   "entities": [
+    {
+     "kind": "path",
+     "start": [
+      0,
+      0
+     ],
+     "segments": [
+      {
+       "to": [
+        "length",
+        0
+       ]
+      },
+      {
+       "to": [
+        "length",
+        "thickness"
+       ]
+      },
+      {
+       "to": [
+        "thickness",
+        "thickness"
+       ]
+      },
+      {
+       "to": [
+        "thickness",
+        "height"
+       ]
+      },
+      {
+       "to": [
+        0,
+        "height"
+       ]
+      }
+     ],
+     "closed": true
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "type": "extrude",
+   "name": "Bracket body",
+   "sketch": "profile",
+   "distance": "width",
+   "direction": "both",
+   "operation": "new"
+  },
+  {
+   "id": "rib_sk",
+   "type": "sketch",
+   "name": "Gusset profile",
+   "plane": "XZ",
+   "entities": [
+    {
+     "kind": "path",
+     "start": [
+      "thickness",
+      "thickness"
+     ],
+     "segments": [
+      {
+       "to": [
+        "thickness + rib",
+        "thickness"
+       ]
+      },
+      {
+       "to": [
+        "thickness",
+        "thickness + rib"
+       ]
+      }
+     ],
+     "closed": true
+    }
+   ]
+  },
+  {
+   "id": "gusset",
+   "type": "extrude",
+   "name": "Gusset",
+   "sketch": "rib_sk",
+   "distance": 6,
+   "direction": "both"
+  },
+  {
+   "id": "base_holes",
+   "type": "hole",
+   "name": "Base holes",
+   "face": {
+    "near": [
+     "length*0.7",
+     0,
+     "thickness"
+    ]
+   },
+   "points": [
+    [
+     "length/2 - 24",
+     "width*0.3"
+    ],
+    [
+     "length/2 - 24",
+     "-width*0.3"
+    ]
+   ],
+   "d": "hole_d",
+   "through_all": true,
+   "style": "counterbore",
+   "cb_d": "hole_d*1.8",
+   "cb_depth": 3
+  },
+  {
+   "id": "wall_holes",
+   "type": "hole",
+   "name": "Wall holes",
+   "face": {
+    "near": [
+     "thickness",
+     0,
+     "height*0.75"
+    ]
+   },
+   "points": [
+    [
+     "width*0.28",
+     8
+    ],
+    [
+     "-width*0.28",
+     8
+    ]
+   ],
+   "d": "hole_d",
+   "through_all": true,
+   "style": "countersink",
+   "cs_d": "hole_d*2",
+   "cs_angle": 90
+  },
+  {
+   "id": "corner_r",
+   "type": "fillet",
+   "name": "Outer corners",
+   "edges": {
+    "near": [
+     [
+      "length",
+      "width/2",
+      "thickness/2"
+     ],
+     [
+      "length",
+      "-width/2",
+      "thickness/2"
+     ],
+     [
+      "thickness/2",
+      "width/2",
+      "height"
+     ],
+     [
+      "thickness/2",
+      "-width/2",
+      "height"
+     ]
+    ]
+   },
+   "radius": 10
+  },
+  {
+   "id": "bend_r",
+   "type": "fillet",
+   "name": "Outer bend",
+   "edges": {
+    "near": [
+     0,
+     0,
+     0
+    ]
+   },
+   "radius": "thickness"
+  }
+ ]
+}

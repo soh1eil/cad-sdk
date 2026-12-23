@@ -1,0 +1,83 @@
+"""What the server answers, as dataclasses."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Project:
+    id: str
+    name: str
+    version: int
+    url: str
+    """Page where a signed-in person watches the part."""
+    updated_at: int
+    thumbnail: str | None
+    """Path of a small picture, or None while there is no solid."""
+
+    @classmethod
+    def parse(cls, data: dict[str, Any]) -> Project:
+        return cls(data["id"], data["name"], data["version"], data["url"], data["updated_at"], data.get("thumbnail"))
+
+
+@dataclass(frozen=True)
+class FeatureStatus:
+    id: str
+    status: str
+    """"ok", "error", "suppressed" or "skipped"."""
+    error: dict[str, str] | None
+    """{"code", "message", "hint"} when status is "error"."""
+
+
+@dataclass(frozen=True)
+class Build:
+    ok: bool
+    features: list[FeatureStatus]
+    props: dict[str, Any] | None
+    """volume_mm3, area_mm2, bbox, solids, faces, edges, center_of_mass, valid."""
+    error: dict[str, str] | None
+    """Set when the build as a whole failed (timeout, crash, memory)."""
+
+
+@dataclass(frozen=True)
+class State:
+    project_id: str
+    name: str
+    version: int
+    doc: dict[str, Any]
+    build: Build
+    can_undo: bool
+    can_redo: bool
+
+    @property
+    def ok(self) -> bool:
+        return self.build.ok
+
+    @property
+    def errors(self) -> list[str]:
+        """Readable reasons for a failed build."""
+        found = [f"{f.id}: {f.error['message']} ({f.error.get('hint', '')})" for f in self.build.features if f.error]
+        if self.build.error and not found:
+            found.append(self.build.error["message"])
+        return found
+
+    @classmethod
+    def parse(cls, data: dict[str, Any]) -> State:
+        build = data["build"]
+        features = [FeatureStatus(f["id"], f["status"], f.get("error")) for f in build.get("features") or []]
+        return cls(data["project"]["id"], data["project"]["name"], data["version"], data["doc"],
+                   Build(build["ok"], features, build.get("props"), build.get("error")),
+                   data["can_undo"], data["can_redo"])
+
+
+@dataclass(frozen=True)
+class Export:
+    filename: str
+    mime: str
+    data: bytes
+    report: dict[str, Any]
+    """Validation of the written file; report["ok"] is False when it must not be trusted."""
+    version: int
+    path: Path | None = None

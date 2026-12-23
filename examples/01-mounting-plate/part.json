@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "w",
+   "value": 100,
+   "label": "طول"
+  },
+  {
+   "name": "h",
+   "value": 60,
+   "label": "عرض"
+  },
+  {
+   "name": "t",
+   "value": 8,
+   "label": "ضخامت"
+  },
+  {
+   "name": "inset",
+   "value": 10,
+   "label": "فاصله سوراخ از لبه"
+  },
+  {
+   "name": "hole_d",
+   "value": 6.6,
+   "label": "قطر سوراخ"
+  }
+ ],
+ "features": [
+  {
+   "id": "plate_sk",
+   "type": "sketch",
+   "plane": "XY",
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      0
+     ],
+     "w": "w",
+     "h": "h",
+     "r": 8
+    }
+   ]
+  },
+  {
+   "id": "plate",
+   "type": "extrude",
+   "sketch": "plate_sk",
+   "distance": "t",
+   "operation": "new"
+  },
+  {
+   "id": "holes",
+   "type": "hole",
+   "face": {
+    "side": "+Z"
+   },
+   "points": [
+    [
+     "w/2-inset",
+     "h/2-inset"
+    ],
+    [
+     "-(w/2-inset)",
+     "h/2-inset"
+    ],
+    [
+     "w/2-inset",
+     "-(h/2-inset)"
+    ],
+    [
+     "-(w/2-inset)",
+     "-(h/2-inset)"
+    ]
+   ],
+   "d": "hole_d",
+   "through_all": true,
+   "style": "counterbore",
+   "cb_d": 11,
+   "cb_depth": 4
+  },
+  {
+   "id": "slot_sk",
+   "type": "sketch",
+   "plane": "XY",
+   "entities": [
+    {
+     "kind": "slot",
+     "at": [
+      0,
+      0
+     ],
+     "length": 30,
+     "d": 10
+    }
+   ]
+  },
+  {
+   "id": "slot",
+   "type": "extrude",
+   "sketch": "slot_sk",
+   "through_all": true,
+   "operation": "cut"
+  },
+  {
+   "id": "edge",
+   "type": "chamfer",
+   "edges": {
+    "faces": {
+     "side": "-Z"
+    }
+   },
+   "distance": 0.6
+  }
+ ]
+}
