@@ -68,7 +68,13 @@ function frame(text: string): Buffer {
 export async function startMock() {
   const projects = new Map<string, MockProject>();
   const sockets = new Set<Duplex>();
-  const control = { rateLimitNext: 0, longReport: false, busy: 0, requests: [] as string[] };
+  const control = {
+    rateLimitNext: 0, longReport: false, busy: 0, requests: [] as string[],
+    running: 0, // tool answers that still say "running"
+    restarting: 0, // calls a restarting server does not run
+    cutByRestart: 0, // calls cut off half way
+    calls: [] as Array<{ name: string; args: any }>,
+  };
   let count = 0;
   let url = "";
   const sessions = new Map<string, any>();
@@ -78,6 +84,11 @@ export async function startMock() {
   const tool = (name: string, args: any): any => {
     const p = projects.get(args.project_id);
     if (!p) throw new Error("not_found");
+    control.calls.push({ name, args });
+    if (["find", "add", "calculate", "check_model", "make"].includes(name)) {
+      if (control.running > 0) return control.running--, { status: "running", queue_position: 1 };
+      return { ok: true, tool: name };
+    }
     if (name === "upload_file") return { upload_url: `${url}/api/upload/once` };
     if (name === "import_file") {
       return ++imports % 2
@@ -120,6 +131,18 @@ export async function startMock() {
     const fail = (status: number, code: string, message: string, hint = "") => reply(status, { error: { code, message, hint } });
 
     if (request.headers.authorization !== `Bearer ${TOKEN}`) return fail(401, "unauthorized", "unknown or revoked token");
+    if (url_.pathname === "/mcp" && (control.restarting > 0 || control.cutByRestart > 0)) {
+      const notRun = control.restarting > 0;
+      if (notRun) control.restarting--;
+      else control.cutByRestart--;
+      const message = notRun ? "the server is restarting; this call was not run and nothing is lost" : "the server restarted while this call was running";
+      const text = JSON.stringify({ error: { code: "server_restarting", message, hint: "wait" } });
+      return reply(200, { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text }], isError: true } });
+    }
+    if (url_.pathname !== "/mcp" && request.method !== "GET" && control.restarting > 0) {
+      control.restarting--;
+      return reply(503, { error: { code: "server_restarting", message: "not run", hint: "wait" } }, { "retry-after": "20" });
+    }
     if (control.rateLimitNext > 0) {
       control.rateLimitNext--;
       return reply(429, { error: { code: "rate_limited", message: "slow down" } }, { "retry-after": "0.05" });

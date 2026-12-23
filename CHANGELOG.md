@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3 (2026-12-23)
+- Both clients: `find`, `add`, `calculate`, `check_model` / `checkModel` and `make`; a tool that answers
+  status `running` is called again with the same arguments (`call_until_done` / `callUntilDone`).
+- `server_restarting`: a call the server did not run is repeated after a pause; a call cut off half way
+  is raised with its hint.
+- New examples: a gearbox input shaft with bolts, bearings and calculations, and a STEP export with its
+  validation report.
+- Docs and skill: standard parts, calculations, model checks; some design tools are switched off.
+
 ## 0.1.2 (2026-12-23)
 - Both clients: upload a STEP file, import it (exact or rebuilt) with waiting, and work sessions for several
   agents on one project; `call_tool` / `callTool` for any platform tool.

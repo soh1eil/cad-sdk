@@ -79,9 +79,33 @@ holes on a 60 mm circle. Make the sizes parameters and check the picture at the 
 The agent gives you a project link; open it and watch.
 
 ## The tools an agent gets
-`get_guide`, `list_projects`, `create_project`, `get_project`, `start_work`, `finish_work`,
-`wait_for_build`, `set_parameters`, `add_features`, `update_feature`, `delete_features`, `apply_changes`,
-`list_geometry`, `measure`, `render_view`, `upload_file`, `import_file`, `export_model`, `undo`, `redo`.
+| | |
+|---|---|
+| Guide and projects | `get_guide`, `list_projects`, `create_project`, `get_project` |
+| Modelling | `set_parameters`, `add_features`, `update_feature`, `delete_features`, `apply_changes`, `set_material`, `undo`, `redo` |
+| Parts and numbers | `find`, `add`, `calculate` |
+| Looking and checking | `list_geometry`, `measure`, `render_view`, `check_model`, `get_problems`, `analyse_part` |
+| Files and drawings | `upload_file`, `import_file`, `export_model`, `make`, `draft` |
+| Working with the person and other agents | `start_work`, `finish_work`, `wait_for_build`, `next_step`, `save_brief`, `complete_step`, `waive_problem`, `ask_user`, `get_answers` |
+
+## Parts, calculations and checks
+- `find` searches the library (in English or Persian) for standard parts, calculators and design tools.
+  `add` puts parts in the model: many in one call (`items`), one part at many places (`places`), or into
+  holes (`hole`), where a screw seats itself. A part that would overlap the model is refused.
+- `calculate` runs a calculator and keeps the run with the project. Its answer lists checks, warnings,
+  assumptions and, in `unconfirmed`, the results that have no second source.
+- `check_model` verifies the geometry and your assertions. Its verdict is `PASS` only if every requested
+  check ran; `PARTIAL` is not a pass.
+- Part dimensions come with their source; some are marked as not confirmed. Some design tools are
+  switched off: a call answers `not_offered` with a hint, and the work is then done with `calculate`,
+  standard parts and ordinary features.
+
+We tried `find`, `add` (parts: `items`, `places`, `hole`), `calculate`, `check_model` (the model check),
+`make` (a drawing, which reported open errors, so it was a draft), `set_material` and `export_model`. The
+other things these tools can do (assemblies, sheet and tube through `add`, motion and process checks,
+`analyse_part`, moulds) we have not tried.
+
+![A gearbox input shaft with bolts, bearings and key](examples/13-gearbox-shaft/picture.png)
 
 ## What it can model
 Beyond sketches, extrudes, holes, fillets, shells and patterns, we built each of these on the live platform:
@@ -90,9 +114,15 @@ hole, a welded frame of square tube, a constrained sketch (`csketch`), a sheet m
 and STEP import (exact bodies, or rebuilt as an editable model). The guide lists more feature types; we have
 not tried those.
 
-A heavy part can take minutes. A reply with `build: "running"` is not a failure: the change is saved.
-The agent should call `wait_for_build` (or repeat the same read, render or export call, which joins the
-work already running) and should not send the change again.
+## Waiting and server restarts
+- `build: "running"` is not a failure: the change is saved. Call `wait_for_build` (or repeat the same
+  read, render or export call, which joins the work already running) and do not send the change again.
+- `status: "running"` from a tool (for example `check_model`, `make` or a queued `add`) is not a failure
+  either: call the same tool again **with the same arguments** to get the answer.
+- `server_restarting`: follow its hint. If it says the call was not run, wait 20 seconds and repeat it. If
+  the call was cut off while running, read the project first and repeat only what is missing.
+
+The SDKs do the repeating for you where it is safe.
 
 ## Use it from code
 ```bash

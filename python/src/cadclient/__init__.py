@@ -6,4 +6,4 @@ from .sessions import WorkSession
 
 __all__ = ["DEFAULT_URL", "Build", "CadError", "Client", "Export", "FeatureStatus", "Imported", "Project", "State",
            "WorkSession", "ops"]
-__version__ = "0.1.2"
+__version__ = "0.1.3"

@@ -40,6 +40,8 @@ The token gives access to all your projects. See [SECURITY.md](../SECURITY.md).
 | Changes | `apply_changes` (atomic, one build) with `ops.*`; `undo`, `redo`, `versions`, `restore` |
 | Build | returned by every change as `State`; `state`, `wait_for_build` |
 | Results | `geometry`, `render` (PNG; `target`/`face`/`edge`, `zoom`, `section`), `export`, `export_to_file` (with the validation report) |
+| Parts and numbers | `find`, `add`, `calculate` |
+| Checks and drawings | `check_model`, `make` |
 | Live | `events` (state, building, activity, presence) |
 
 ## Long builds
@@ -53,6 +55,24 @@ if state.building:
 ```
 `render`, `geometry` and `export` wait by themselves. Both give up after `build_timeout` seconds
 (default 1800, an argument of `Client`) with `TimeoutError`; the build goes on and you can ask again.
+
+## Parts, calculations, checks
+```python
+client.add(project.id, "part", items=[
+    {"id": "iso4762_socket_head", "size": "M8", "hole": {"feature": "bolt_holes", "all": True}},
+    {"id": "deep_groove_ball_bearing", "size": "6204", "at": [30, 0, 0], "axis": "+X"}])
+run = client.calculate(project.id, "key_stress", {"torque": "40 N*m", "d": "18 mm",
+                       "width": "6 mm", "height": "6 mm", "length": "16 mm"}, save_as="key")
+report = client.check_model(project.id, assertions=["interference = 0"])
+```
+`find(project.id, "calculation", query="key")` searches, and with `id=` lists the inputs. Read
+`failed_items` of `add`, `failed_checks`, `warnings` and `unconfirmed` of `calculate`, and `verdict` and
+`not_checked` of `check_model`. The answers are the tools' own dictionaries.
+
+A tool may answer status `"running"`. These methods (and `call_until_done`) then call it again with the
+same arguments every `poll_interval` seconds, up to `build_timeout`. When a restarting server says it did
+not run a call, the client waits `restart_wait` seconds and repeats it; a call cut off half way raises
+`CadError` (`server_restarting`), because it may have saved something: read the project first.
 
 ## STEP files
 ```python
@@ -78,7 +98,9 @@ Rate-limited calls are retried a few times.
 
 ## Examples and tests
 [`examples/bracket.py`](examples/bracket.py) builds an L bracket, follows the events, renders it and
-writes STEP. More parts are in [`../examples`](../examples).
+writes STEP. More parts are in [`../examples`](../examples),
+among them a gearbox shaft with bolts and calculations (`gear_shaft.py`) and a STEP export with its report
+(`step_report.py`).
 
 ```bash
 git clone https://github.com/soh1eil/cad-sdk.git && cd cad-sdk/python

@@ -29,11 +29,21 @@ class Mock:
         self.sessions: dict[str, dict] = {}
         self.uploads: list[bytes] = []
         self.imports = 0
+        self.running = 0  # tool answers that still say "running"
+        self.restarting = 0  # calls a restarting server does not run
+        self.cut_by_restart = 0  # calls cut off half way
+        self.calls: list[tuple[str, dict]] = []
 
     def tool(self, name: str, args: dict) -> dict:
         p = self.projects.get(args.get("project_id", ""))
         if p is None:
             raise LookupError("not_found")
+        self.calls.append((name, args))
+        if name in ("find", "add", "calculate", "check_model", "make"):
+            if self.running:
+                self.running -= 1
+                return {"status": "running", "queue_position": 1}
+            return {"ok": True, "tool": name}
         if name == "upload_file":
             return {"upload_url": f"{self.url}/api/upload/once"}
         if name == "import_file":
@@ -143,6 +153,20 @@ class Handler(BaseHTTPRequestHandler):
         mock.requests.append((self.command, self.path))
         if self.headers.get("Authorization") != f"Bearer {TOKEN}":
             return self.fail(401, "unauthorized", "unknown or revoked token")
+        if url.path == "/mcp" and (mock.restarting or mock.cut_by_restart):
+            if mock.restarting:
+                mock.restarting -= 1
+                message = "the server is restarting; this call was not run and nothing is lost"
+            else:
+                mock.cut_by_restart -= 1
+                message = "the server restarted while this call was running"
+            text = json.dumps({"error": {"code": "server_restarting", "message": message, "hint": "wait"}})
+            result = {"content": [{"type": "text", "text": text}], "isError": True}
+            return self.reply(200, {"jsonrpc": "2.0", "id": body["id"], "result": result})
+        if url.path != "/mcp" and self.command != "GET" and mock.restarting:
+            mock.restarting -= 1
+            error = {"code": "server_restarting", "message": "not run", "hint": "wait"}
+            return self.reply(503, {"error": error}, {"Retry-After": "20"})
         if mock.rate_limit_next:
             mock.rate_limit_next -= 1
             return self.reply(429, {"error": {"code": "rate_limited", "message": "slow down"}}, {"Retry-After": "0.05"})

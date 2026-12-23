@@ -142,6 +142,43 @@ describe("cadclient against the mock", { timeout: 30_000 }, () => {
     await assert.rejects(session.addFeatures(box), fails(200, "invalid"));
   });
 
+  it("calls a tool again while it answers running", async () => {
+    const { id } = await client.createProject("tools");
+    client.pollIntervalMs = 10;
+    const calls: Array<[string, () => Promise<unknown>]> = [
+      ["find", () => client.find(id, "calculation", { query: "key" })],
+      ["add", () => client.add(id, "part", { items: [{ id: "x", size: "M6" }] })],
+      ["calculate", () => client.calculate(id, "key_stress", { torque: "1 N*m" })],
+      ["check_model", () => client.checkModel(id, { assertions: ["interference = 0"] })],
+      ["make", () => client.make(id, "drawing")],
+    ];
+    for (const [tool, call] of calls) {
+      mock.control.running = 2;
+      mock.control.calls.length = 0;
+      assert.deepEqual(await call(), { ok: true, tool });
+      assert.equal(mock.control.calls.length, 3);
+      assert.deepEqual(mock.control.calls[0], mock.control.calls[2]); // the same arguments each time
+    }
+    mock.control.running = 1000;
+    await assert.rejects(client.callUntilDone("check_model", { project_id: id }, 50), /not finished/);
+    mock.control.running = 0;
+  });
+
+  it("repeats only what a restarting server did not run", async () => {
+    client.restartWaitMs = 10;
+    mock.control.restarting = 2;
+    const { id } = await client.createProject("restart"); // REST
+    mock.control.restarting = 2;
+    assert.equal((await client.find(id)).ok, true); // tool
+    mock.control.cutByRestart = 1;
+    mock.control.calls.length = 0;
+    await assert.rejects(client.add(id, "part", { items: [] }), fails(200, "server_restarting"));
+    assert.equal(mock.control.calls.length, 0);
+    mock.control.restarting = 100;
+    await assert.rejects(client.find(id), fails(200, "server_restarting"));
+    mock.control.restarting = 0;
+  });
+
   it("reads live events until the server closes", async () => {
     const stream = await client.events("p_1");
     const seen: string[] = [];

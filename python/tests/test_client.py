@@ -169,3 +169,37 @@ def test_work_sessions(mock, client):
     assert mock.sessions == {}
     with pytest.raises(CadError):
         session.add_features(*BOX)
+
+
+def test_running_tools_are_called_again(mock, client):
+    client.poll_interval = 0.01
+    pid = client.create_project("tools").id
+    for call, tool in (
+        (lambda: client.find(pid, "calculation", query="key"), "find"),
+        (lambda: client.add(pid, "part", items=[{"id": "x", "size": "M6"}]), "add"),
+        (lambda: client.calculate(pid, "key_stress", {"torque": "1 N*m"}), "calculate"),
+        (lambda: client.check_model(pid, assertions=["interference = 0"]), "check_model"),
+        (lambda: client.make(pid, "drawing"), "make"),
+    ):
+        mock.running, mock.calls[:] = 2, []
+        assert call() == {"ok": True, "tool": tool}
+        assert len(mock.calls) == 3 and mock.calls[0] == mock.calls[2]  # the same arguments each time
+        assert None not in mock.calls[0][1].values()
+    mock.running = 1000
+    with pytest.raises(TimeoutError):
+        client.check_model(pid, timeout=0.05)
+
+
+def test_server_restarting(mock, client):
+    client.restart_wait = 0.01
+    mock.restarting = 2
+    project = client.create_project("restart")  # REST: not run, so repeated
+    mock.restarting = 2
+    assert client.find(project.id)["ok"]  # tool: not run, so repeated
+    mock.cut_by_restart, mock.calls[:] = 1, []
+    with pytest.raises(CadError) as refused:  # cut off half way: may have saved something
+        client.add(project.id, items=[])
+    assert refused.value.code == "server_restarting" and refused.value.hint and not mock.calls
+    mock.restarting = 100
+    with pytest.raises(CadError):
+        client.find(project.id)

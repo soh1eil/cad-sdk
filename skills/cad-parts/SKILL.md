@@ -40,6 +40,17 @@ This needs the platform's MCP server to be connected. If its tools are missing, 
   the number of parts you meant.
 - The body count does not prove the parts do not overlap. Look at section views where they meet.
 
+## Standard parts, calculations, checks
+- Screws, nuts, washers, bearings, keys, profiles: `find`, then `add`. Put all parts in one call (`items`),
+  one part at many places with `places`, screws into holes with `hole`. Do not model them by hand.
+- Numbers come from `calculate` (find the calculator with `find what=calculation`), not from memory. State
+  your loads and material values as assumptions; report failed checks, warnings and `unconfirmed` results.
+- A design tool may answer `not_offered`: do the work with `calculate`, standard parts and features, and say
+  that it was done by hand.
+- Before calling a part right, `check_model` (add assertions such as `interference = 0`). `PARTIAL` is not a
+  pass: say what was not checked. Tell the person when a part's dimensions are marked not confirmed.
+- `make` draws and lists. A drawing with open errors is a draft.
+
 ## Gears
 Use the `gear` feature (true involute; external or `"kind": "internal"`, `helix_angle` for helical); do not
 draw teeth yourself. Meshing gears need the same module and pressure angle, the right centre distance and
@@ -67,6 +78,10 @@ only by agreement. If a call answers `stopped_by_user`, stop and tell the person
 A reply with `build: "running"` is not a failure: the change is saved and the engine is still working.
 Call `wait_for_build` until it says `done`, or repeat the same read, render or export call, which joins the
 work already running. Do not send the change again, and do not report the part as finished before then.
+
+## Running answers and restarts
+Status `running` from a tool is not a failure: call it again with the same arguments. On `server_restarting`
+follow the hint: repeat a call that was not run; after a call that was cut off, read the project first.
 
 ## Errors
 A failed build is still saved. Fix the named feature with `update_feature` (only the changed fields) or

@@ -1,0 +1,19 @@
+{
+ "model_version": 2,
+ "size_bytes": 109191,
+ "reimported": true,
+ "valid": true,
+ "solids": 1,
+ "volume_mm3": 148968.3716264277,
+ "volume_error": 2.1295241970821524e-14,
+ "area_error": 9.294947499817042e-15,
+ "ok": true,
+ "schema": "AP242",
+ "units": "mm",
+ "product_name": "step report 06-bearing-housing",
+ "bodies": [
+  "extrude base"
+ ],
+ "tested_in_solidworks": false,
+ "warnings": []
+}

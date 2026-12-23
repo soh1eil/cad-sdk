@@ -15,6 +15,7 @@ from .models import Export, Imported, Project, State
 from .sessions import WorkSession
 
 DEFAULT_URL = "https://api.cad.soheil-dev.ir"
+RESTART_TRIES = 6
 
 
 class CadError(Exception):
@@ -64,6 +65,10 @@ class Client:
         self.timeout = timeout
         self.build_timeout = build_timeout
         """How long to keep asking for a result while the model is still building."""
+        self.poll_interval = 3.0
+        """Pause before a tool that answered "running" is called again."""
+        self.restart_wait = 20.0
+        """Pause before repeating a call that a restarting server did not run."""
 
     @classmethod
     def from_mcp_url(cls, mcp_url: str, **kwargs: Any) -> Client:
@@ -86,6 +91,7 @@ class Client:
         request = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
         deadline = time.monotonic() + self.build_timeout
         attempt = 0
+        restarts = 0
         while True:
             try:
                 with _OPENER.open(request, timeout=self.timeout) as response:
@@ -102,7 +108,13 @@ class Client:
                     time.sleep(min(float(e.headers.get("Retry-After") or 5), 15))
                     attempt += 1
                     continue
-                raise _error(e.code, e.read()) from None
+                error = _error(e.code, e.read())
+                # Retry-After on this answer means the restarting server did not run the request.
+                if error.code == "server_restarting" and e.headers.get("Retry-After") and restarts < RESTART_TRIES:
+                    time.sleep(self.restart_wait)
+                    restarts += 1
+                    continue
+                raise error from None
 
     def _json(self, method: str, path: str, body: Any = None) -> Any:
         return json.loads(self._send(method, path, body)[1])
@@ -228,15 +240,83 @@ class Client:
         The methods below use it; it is public for tools this client has no method for.
         A tool's refusal raises CadError with the tool's `code` and `hint`.
         """
-        answer = self._json("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                                             "params": {"name": name, "arguments": arguments or {}}})
-        if "error" in answer:
-            raise CadError(200, "rpc_error", str(answer["error"].get("message", "the call failed")))
-        result = answer["result"]
-        if result.get("isError"):
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": arguments or {}}}
+        restarts = 0
+        while True:
+            answer = self._json("POST", "/mcp", body)
+            if "error" in answer:
+                raise CadError(200, "rpc_error", str(answer["error"].get("message", "the call failed")))
+            result = answer["result"]
+            if not result.get("isError"):
+                return result.get("structuredContent") or {}
             error = json.loads(result["content"][0]["text"])["error"]
+            # Only a call the server says it did not run is repeated: one that was cut
+            # off half way may have saved something.
+            if (error["code"] == "server_restarting" and "not run" in error["message"]
+                    and restarts < RESTART_TRIES):
+                time.sleep(self.restart_wait)
+                restarts += 1
+                continue
             raise CadError(200, error["code"], error["message"], error.get("hint", ""))
-        return result.get("structuredContent") or {}
+
+    def call_until_done(self, name: str, arguments: dict[str, Any] | None = None, *,
+                        timeout: float | None = None) -> dict[str, Any]:
+        """`call_tool`, repeated with the same arguments while the answer is status "running".
+
+        That is not a failure: the server is still working or the call is queued, and the
+        same call joins it instead of starting it again.
+        """
+        deadline = time.monotonic() + (self.build_timeout if timeout is None else timeout)
+        while True:
+            answer = self.call_tool(name, arguments)
+            if answer.get("status") != "running":
+                return answer
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"{name} was not finished in time")
+            time.sleep(self.poll_interval)
+
+    def _work(self, name: str, project_id: str, timeout: float | None, **arguments: Any) -> dict[str, Any]:
+        given = {k: v for k, v in arguments.items() if v is not None}
+        return self.call_until_done(name, {"project_id": project_id, **given}, timeout=timeout)
+
+    # -- parts, numbers, checks ---------------------------------------------
+    def find(self, project_id: str, what: str = "part", *, query: str | None = None, id: str | None = None,
+             timeout: float | None = None, **options: Any) -> dict[str, Any]:
+        """Searches (English or Persian) or, with `id`, describes one entry.
+
+        what: "part", "calculation" or "design". Options: category, size, offset, limit.
+        """
+        return self._work("find", project_id, timeout, what=what, query=query, id=id, **options)
+
+    def add(self, project_id: str, what: str = "part", *, timeout: float | None = None,
+            **options: Any) -> dict[str, Any]:
+        """Adds to the model as one undoable change. The options are the tool's arguments.
+
+        One part: id, size, params and hole={"feature": ..., "all": True} or at + axis.
+        One part at several places: places=[{"at": ..., "axis": ...}, ...].
+        Many parts in one call: items=[{"id": ..., "size": ..., "at": ...}, ...]; read
+        `failed_items`, because the others are added even when one is refused.
+        """
+        return self._work("add", project_id, timeout, what=what, **options)
+
+    def calculate(self, project_id: str, id: str | None = None, inputs: dict[str, Any] | None = None, *,
+                  timeout: float | None = None, **options: Any) -> dict[str, Any]:
+        """Runs a calculator and stores it with the project. Inputs may carry units ("1.5 kN").
+
+        Options: save_as, again. Always report `failed_checks`, `warnings` and `unconfirmed`.
+        """
+        return self._work("calculate", project_id, timeout, id=id, inputs=inputs, **options)
+
+    def check_model(self, project_id: str, what: str = "model", *, timeout: float | None = None,
+                    **options: Any) -> dict[str, Any]:
+        """Checks the model (assertions, limits, ...). A `verdict` other than PASS is not a pass."""
+        return self._work("check_model", project_id, timeout, what=what, **options)
+
+    def make(self, project_id: str, what: str, *, timeout: float | None = None,
+             **options: Any) -> dict[str, Any]:
+        """Draws or lists from the model: what="drawing", "flat_pattern", "bom", "harness" or "mould"."""
+        return self._work("make", project_id, timeout, what=what, **options)
 
     def upload_file(self, project_id: str, source: str | Path | bytes) -> str:
         """Stores a STEP file (a path, or its bytes) with the project and returns its file_id.

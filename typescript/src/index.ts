@@ -54,6 +54,9 @@ function fileName(disposition: string, fallback: string): string {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** How often a call that a restarting server did not run is repeated. */
+const RESTART_TRIES = 6;
+
 /** Operations for `applyChanges` that add an import result to a project. */
 export const importOps = (imported: Imported): Op[] => [
   ...(imported.parameters.length ? [{ op: "set_parameters" as const, parameters: imported.parameters }] : []),
@@ -144,6 +147,10 @@ export class EventStream implements AsyncIterable<LiveEvent> {
 export class CadClient {
   readonly baseUrl: string;
   readonly #token: string;
+  /** Pause before a tool that answered "running" is called again. */
+  pollIntervalMs = 3_000;
+  /** Pause before repeating a call that a restarting server did not run. */
+  restartWaitMs = 20_000;
 
   /** `token` comes from the Agents page of the site. */
   constructor(
@@ -166,7 +173,7 @@ export class CadClient {
 
   private async send(method: string, path: string, body?: unknown): Promise<Response> {
     const deadline = Date.now() + this.buildTimeoutMs;
-    for (let attempt = 0; ; ) {
+    for (let attempt = 0, restarts = 0; ; ) {
       const response = await fetch(this.baseUrl + path, {
         method,
         headers: {
@@ -192,7 +199,14 @@ export class CadClient {
         attempt++;
         continue;
       }
-      throw await toError(response);
+      const error = await toError(response);
+      // Retry-After on this answer means the restarting server did not run the request.
+      if (error.code === "server_restarting" && response.headers.has("retry-after") && restarts < RESTART_TRIES) {
+        await sleep(this.restartWaitMs);
+        restarts++;
+        continue;
+      }
+      throw error;
     }
   }
 
@@ -315,16 +329,73 @@ export class CadClient {
    * refusal throws `CadError` with the tool's `code` and `hint`.
    */
   async callTool(name: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-    const answer = await this.json<{
-      error?: { message?: string };
-      result: { isError?: boolean; structuredContent?: Record<string, unknown>; content: Array<{ text: string }> };
-    }>("POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
-    if (answer.error) throw new CadError(200, "rpc_error", answer.error.message ?? "the call failed");
-    if (answer.result.isError) {
+    for (let restarts = 0; ; restarts++) {
+      const answer = await this.json<{
+        error?: { message?: string };
+        result: { isError?: boolean; structuredContent?: Record<string, unknown>; content: Array<{ text: string }> };
+      }>("POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+      if (answer.error) throw new CadError(200, "rpc_error", answer.error.message ?? "the call failed");
+      if (!answer.result.isError) return answer.result.structuredContent ?? {};
       const { error } = JSON.parse(answer.result.content[0]?.text ?? "{}") as { error: { code: string; message: string; hint?: string } };
+      // Only a call the server says it did not run is repeated: one that was cut off half
+      // way may have saved something.
+      if (error.code === "server_restarting" && error.message.includes("not run") && restarts < RESTART_TRIES) {
+        await sleep(this.restartWaitMs);
+        continue;
+      }
       throw new CadError(200, error.code, error.message, error.hint);
     }
-    return answer.result.structuredContent ?? {};
+  }
+
+  /**
+   * `callTool`, repeated with the same arguments while the answer is status "running".
+   * That is not a failure: the server is still working or the call is queued, and the same
+   * call joins it instead of starting it again.
+   */
+  async callUntilDone(name: string, args: Record<string, unknown> = {}, timeoutMs = this.buildTimeoutMs): Promise<Record<string, unknown>> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const answer = await this.callTool(name, args);
+      if (answer.status !== "running") return answer;
+      if (Date.now() > deadline) throw new Error(`${name} was not finished in time`);
+      await sleep(this.pollIntervalMs);
+    }
+  }
+
+  /** Searches (English or Persian) or, with `id`, describes one entry. */
+  find(projectId: string, what: "part" | "calculation" | "design" = "part",
+    options: { query?: string; id?: string; category?: string; size?: string; offset?: number; limit?: number } = {}): Promise<Record<string, unknown>> {
+    return this.callUntilDone("find", { project_id: projectId, what, ...options });
+  }
+
+  /**
+   * Adds to the model as one undoable change. The options are the tool's arguments: one part
+   * (`id`, `size`, and `hole` or `at` + `axis`), one part at several `places`, or many parts
+   * in `items` (read `failed_items`: the others are added even when one is refused).
+   */
+  add(projectId: string, what: "part" | "design" | "assembly" | "sheet" | "tube" = "part",
+    options: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    return this.callUntilDone("add", { project_id: projectId, what, ...options });
+  }
+
+  /**
+   * Runs a calculator and stores it with the project; inputs may carry units ("1.5 kN").
+   * Always report `failed_checks`, `warnings` and `unconfirmed`.
+   */
+  calculate(projectId: string, id: string, inputs: Record<string, unknown>,
+    options: { save_as?: string } = {}): Promise<Record<string, unknown>> {
+    return this.callUntilDone("calculate", { project_id: projectId, id, inputs, ...options });
+  }
+
+  /** Checks the model (assertions, limits, ...). A `verdict` other than PASS is not a pass. */
+  checkModel(projectId: string, options: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    return this.callUntilDone("check_model", { project_id: projectId, ...options });
+  }
+
+  /** Draws or lists from the model: "drawing", "flat_pattern", "bom", "harness" or "mould". */
+  make(projectId: string, what: "drawing" | "flat_pattern" | "bom" | "harness" | "mould",
+    options: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    return this.callUntilDone("make", { project_id: projectId, what, ...options });
   }
 
   /**

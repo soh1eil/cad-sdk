@@ -46,6 +46,8 @@ The token gives access to all your projects. See [SECURITY.md](../SECURITY.md).
 | Changes | `applyChanges` (atomic, one build) with `ops.*`; `undo`, `redo`, `versions`, `restore` |
 | Build | returned by every change as `State`; `state`, `waitForBuild` |
 | Results | `geometry`, `render` (PNG; `target`/`face`/`edge`, `zoom`, `section`), `export`, `exportToFile` (with the validation report) |
+| Parts and numbers | `find`, `add`, `calculate` |
+| Checks and drawings | `checkModel`, `make` |
 | Live | `events` (state, building, activity, presence) |
 
 ## Long builds
@@ -59,6 +61,25 @@ if (state.build.status === "running") state = await client.waitForBuild(project.
 ```
 `render`, `geometry` and `export` wait by themselves. Both give up after the build timeout (default
 30 minutes, the fourth argument of `new CadClient`); the build goes on and you can ask again.
+
+## Parts, calculations, checks
+```ts
+await client.add(project.id, "part", { items: [
+  { id: "iso4762_socket_head", size: "M8", hole: { feature: "bolt_holes", all: true } },
+  { id: "deep_groove_ball_bearing", size: "6204", at: [30, 0, 0], axis: "+X" },
+] });
+const run = await client.calculate(project.id, "key_stress",
+  { torque: "40 N*m", d: "18 mm", width: "6 mm", height: "6 mm", length: "16 mm" }, { save_as: "key" });
+const report = await client.checkModel(project.id, { assertions: ["interference = 0"] });
+```
+`find(project.id, "calculation", { query: "key" })` searches, and with `id` lists the inputs. Read
+`failed_items` of `add`, `failed_checks`, `warnings` and `unconfirmed` of `calculate`, and `verdict` and
+`not_checked` of `checkModel`. The answers are the tools' own objects.
+
+A tool may answer status `"running"`. These methods (and `callUntilDone`) then call it again with the same
+arguments every `pollIntervalMs`, up to the build timeout. When a restarting server says it did not run a
+call, the client waits `restartWaitMs` and repeats it; a call cut off half way throws `CadError`
+(`server_restarting`), because it may have saved something: read the project first.
 
 ## STEP files
 ```ts
@@ -92,6 +113,8 @@ npm ci
 npm test                              # offline, against a small mock
 CAD_MCP_URL=... npm run test:live     # optional, against the real platform
 npm run example:part -- 03-pipe-flange
+npm run example:shaft                 # gearbox shaft with bolts and calculations
+npm run example:report                # STEP export with its report
 ```
 
 The offline tests check the client's requests and answer handling only; the mock does no geometry.

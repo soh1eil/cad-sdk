@@ -17,6 +17,11 @@ an explanation and a prompt in English and Persian.
 | [Spur gear](10-spur-gear/) | 1 | 52 x 52 x 21 |
 | [Planetary gear set, 4 : 1](11-planetary-gearbox/) | 6 | 102 x 102 x 32 |
 | [STEP file turned into an editable part](12-step-to-editable/) | 1 | 90 x 60 x 24 |
+| [Gearbox input shaft with bolts and calculations](13-gearbox-shaft/) | 23 | 86 x 126 x 126 |
+| [STEP export with its report](14-step-export/) | 1 | (the bearing housing) |
+
+The last two are scripts (`gear_shaft.py`, `step_report.py`), not a `part.json`; both were run on the live
+platform on 2026-12-23.
 
 Every `part.json` was built on the live platform on 2026-12-23: the build succeeded, the solid was valid
 and the exported STEP passed the platform's own re-import check. The files have not been opened in
@@ -33,5 +38,7 @@ python examples/build.py 03-pipe-flange      # keeps the project so you can look
 python examples/build.py --all --delete      # build everything, then clean up
 python examples/step_to_part.py              # upload a STEP file and rebuild it
 python examples/sub_agents.py                # two workers on one project
+python examples/gear_shaft.py                # parts from the library, calculations, checks
+python examples/step_report.py               # STEP file plus its validation report
 ```
 The TypeScript equivalent is `npm run example:part -- 03-pipe-flange` in [`typescript/`](../typescript).
