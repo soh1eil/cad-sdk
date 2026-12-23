@@ -1,8 +1,8 @@
 /** Client for the CAD platform's REST API. No runtime dependencies; Node 22 or later. */
-import { stat, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { Export, ExportFormat, Feature, Geometry, LiveEvent, Op, Project, RenderOptions, State, Value, View } from "./types.js";
+import type { CadDocument, Export, ExportFormat, Feature, Geometry, Imported, LiveEvent, Op, Project, RenderOptions, State, Value, View } from "./types.js";
 
 export type * from "./types.js";
 
@@ -53,6 +53,52 @@ function fileName(disposition: string, fallback: string): string {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Operations for `applyChanges` that add an import result to a project. */
+export const importOps = (imported: Imported): Op[] => [
+  ...(imported.parameters.length ? [{ op: "set_parameters" as const, parameters: imported.parameters }] : []),
+  { op: "add_features", features: imported.features },
+];
+
+/** An import result as a document of its own, for `set_document`. */
+export const importDocument = (imported: Imported): CadDocument => ({
+  schema: 1, units: "mm", parameters: imported.parameters, features: imported.features,
+});
+
+/**
+ * Changes made through a session belong to its part: another session's part is refused
+ * (`part_owned`) unless forced, and calls fail with `stopped_by_user` if the person stops
+ * the agents. The plain `applyChanges` belongs to no session. A session ends on `finish`
+ * or after 90 seconds without a call or a running build.
+ */
+export class WorkSession {
+  constructor(
+    private readonly client: CadClient,
+    readonly projectId: string,
+    readonly id: string,
+  ) {}
+
+  private async change(tool: string, args: Record<string, unknown>, force = false): Promise<State> {
+    const answer = await this.client.callTool(tool, {
+      project_id: this.projectId, session_id: this.id, ...args, ...(force ? { force: true } : {}),
+    });
+    return this.client.waitForBuild(this.projectId, Number(answer.version ?? 0));
+  }
+
+  applyChanges(operations: Op[], options: { force?: boolean } = {}): Promise<State> {
+    return this.change("apply_changes", { ops: operations }, options.force);
+  }
+  addFeatures(features: Feature[], options: { after?: string; force?: boolean } = {}): Promise<State> {
+    return this.applyChanges([ops.addFeatures(features, options.after)], options);
+  }
+  /** Takes back this session's own last change. */
+  undo(): Promise<State> {
+    return this.change("undo", {});
+  }
+  async finish(summary?: string): Promise<void> {
+    await this.client.callTool("finish_work", { project_id: this.projectId, session_id: this.id, summary });
+  }
+}
 
 /** Live events. Iterate with `for await`; ends when the server or `close()` ends the stream. */
 export class EventStream implements AsyncIterable<LiveEvent> {
@@ -262,6 +308,67 @@ export class CadClient {
     const path = isDirectory ? join(target, result.filename) : target;
     await writeFile(path, result.data);
     return { ...result, path };
+  }
+
+  /**
+   * Calls one of the platform's MCP tools and returns its structured answer. A tool's
+   * refusal throws `CadError` with the tool's `code` and `hint`.
+   */
+  async callTool(name: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    const answer = await this.json<{
+      error?: { message?: string };
+      result: { isError?: boolean; structuredContent?: Record<string, unknown>; content: Array<{ text: string }> };
+    }>("POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+    if (answer.error) throw new CadError(200, "rpc_error", answer.error.message ?? "the call failed");
+    if (answer.result.isError) {
+      const { error } = JSON.parse(answer.result.content[0]?.text ?? "{}") as { error: { code: string; message: string; hint?: string } };
+      throw new CadError(200, error.code, error.message, error.hint);
+    }
+    return answer.result.structuredContent ?? {};
+  }
+
+  /**
+   * Stores a STEP file (a path, or its bytes) with the project and returns its file_id.
+   * The bytes go to a one-time upload address; the server takes up to 20 MB.
+   */
+  async uploadFile(projectId: string, source: string | Uint8Array): Promise<string> {
+    const data = typeof source === "string" ? await readFile(source) : source;
+    const url = String((await this.callTool("upload_file", { project_id: projectId })).upload_url);
+    if (!url.startsWith(`${this.baseUrl}/`)) throw new CadError(200, "bad_upload_url", "the upload address is not on the server");
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: new Uint8Array(data),
+      redirect: "error",
+      signal: AbortSignal.timeout(Math.max(this.timeoutMs, 300_000)),
+    });
+    if (!response.ok) throw await toError(response);
+    return ((await response.json()) as { file_id: string }).file_id;
+  }
+
+  /**
+   * Reads an uploaded STEP file, waiting until the server has finished. "exact" keeps the
+   * bodies as they are; "rebuild" tries to make an editable model and reports how far it
+   * got. Nothing is added to the project: use `importOps` or `importDocument`.
+   */
+  async importFile(projectId: string, fileId: string, mode: "exact" | "rebuild" = "exact", timeoutMs = this.buildTimeoutMs): Promise<Imported> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const answer = await this.callTool("import_file", { project_id: projectId, file_id: fileId, mode });
+      if (answer.status === "done") {
+        const { features = [], parameters = [], report = {} } = answer as unknown as Partial<Imported>;
+        return { fileId, mode, features, parameters, report };
+      }
+      if (answer.status !== "running") throw new CadError(200, "import_failed", String(answer.error ?? answer.status));
+      if (Date.now() > deadline) throw new Error("the import was not finished in time");
+      await sleep(3000);
+    }
+  }
+
+  /** Opens a work session; call `finish` when done. Give each of several agents its own worker and part. */
+  async startWork(projectId: string, options: { worker?: string; part?: string; note?: string } = {}): Promise<WorkSession> {
+    const answer = await this.callTool("start_work", { project_id: projectId, ...options });
+    return new WorkSession(this, projectId, String(answer.session_id));
   }
 
   /**

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 
-import { CadClient, CadError, ops, type Feature } from "../src/index.js";
+import { CadClient, CadError, importOps, ops, type Feature } from "../src/index.js";
 import { startMock, TOKEN } from "./mock.js";
 
 const box: Feature[] = [
@@ -120,6 +120,26 @@ describe("cadclient against the mock", { timeout: 30_000 }, () => {
     mock.control.busy = 1000;
     await assert.rejects(hasty.render(id), /still building/);
     await assert.rejects(hasty.waitForBuild(id), /not built in time/);
+  });
+
+  it("uploads and imports a file", async () => {
+    const { id } = await client.createProject("imp");
+    const fileId = await client.uploadFile(id, Buffer.from("ISO-10303-21;\n"));
+    assert.deepEqual(mock.uploads, ["ISO-10303-21;\n"]);
+    const imported = await client.importFile(id, fileId, "rebuild");
+    assert.equal(imported.features[0]?.type, "imported");
+    assert.deepEqual(importOps(imported).map((o) => o.op), ["add_features"]);
+  });
+
+  it("works in sessions", async () => {
+    const { id } = await client.createProject("team");
+    const session = await client.startWork(id, { worker: "a", part: "base" });
+    assert.equal((await session.addFeatures(box)).version, 2);
+    assert.deepEqual((await session.undo()).doc.features, []);
+    await assert.rejects(client.startWork(id, { worker: "b", part: "base" }), fails(200, "part_taken"));
+    await session.finish("done");
+    assert.equal(mock.sessions.size, 0);
+    await assert.rejects(session.addFeatures(box), fails(200, "invalid"));
   });
 
   it("reads live events until the server closes", async () => {

@@ -10,7 +10,8 @@ in Persian.
 ![A planetary gear set built on the platform](examples/11-planetary-gearbox/picture.png)
 
 This repository holds the public side: [Python](python) and [TypeScript](typescript) clients,
-[example parts](examples), [ready prompts](prompts) and a [skill](skills/cad-parts/SKILL.md) for agents.
+[example parts](examples), [ready prompts](prompts), a page on
+[running several agents](docs/sub-agents.md) and a [skill](skills/cad-parts/SKILL.md) for agents.
 The platform's own source is not here.
 
 ## Connect in two minutes
@@ -78,9 +79,16 @@ holes on a 60 mm circle. Make the sizes parameters and check the picture at the 
 The agent gives you a project link; open it and watch.
 
 ## The tools an agent gets
-`get_guide`, `list_projects`, `create_project`, `get_project`, `set_parameters`, `add_features`,
-`update_feature`, `delete_features`, `apply_changes`, `list_geometry`, `measure`, `render_view`,
-`export_model`, `undo`, `redo`, `wait_for_build`.
+`get_guide`, `list_projects`, `create_project`, `get_project`, `start_work`, `finish_work`,
+`wait_for_build`, `set_parameters`, `add_features`, `update_feature`, `delete_features`, `apply_changes`,
+`list_geometry`, `measure`, `render_view`, `upload_file`, `import_file`, `export_model`, `undo`, `redo`.
+
+## What it can model
+Beyond sketches, extrudes, holes, fillets, shells and patterns, we built each of these on the live platform:
+involute gears (external, internal, helical), a compression spring, an external thread and a threaded
+hole, a welded frame of square tube, a constrained sketch (`csketch`), a sheet metal wall with a flange,
+and STEP import (exact bodies, or rebuilt as an editable model). The guide lists more feature types; we have
+not tried those.
 
 A heavy part can take minutes. A reply with `build: "running"` is not a failure: the change is saved.
 The agent should call `wait_for_build` (or repeat the same read, render or export call, which joins the
@@ -110,6 +118,10 @@ See [python/](python/README.md) and [typescript/](typescript/README.md).
 For Claude Code, copy the folder to `~/.claude/skills/cad-parts/` (or `.claude/skills/cad-parts/` in a project).
 
 ## Good to know
+- **STEP files:** up to 20 MB through the upload address (in our test 19 MB went through and 21 MB was
+  refused). Sent inside the MCP call as base64, a request above about 4 MB is refused, so that way only fits
+  files of about 3 MB.
+- **Rebuilding:** files from other CAD programs often stay partly not editable. Read the report.
 - **SolidWorks and CATIA:** the platform writes STEP (AP242) and checks each file by reading it back.
   Opening the files in real SolidWorks or CATIA has **not been confirmed yet**. The `solidworks` export
   (a macro) is a beta and untested on a real SolidWorks.

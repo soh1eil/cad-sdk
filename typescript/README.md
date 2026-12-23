@@ -60,6 +60,24 @@ if (state.build.status === "running") state = await client.waitForBuild(project.
 `render`, `geometry` and `export` wait by themselves. Both give up after the build timeout (default
 30 minutes, the fourth argument of `new CadClient`); the build goes on and you can ask again.
 
+## STEP files
+```ts
+const fileId = await client.uploadFile(project.id, "part.step");          // up to 20 MB
+const result = await client.importFile(project.id, fileId, "rebuild");    // or "exact"; waits until done
+console.log(result.report.bodies);                                        // how much is editable
+await client.applyChanges(project.id, importOps(result));                 // nothing is added until you do this
+```
+Foreign files often stay partly not editable.
+
+## Work sessions (several agents)
+```ts
+const session = await client.startWork(project.id, { worker: "gears", part: "gear train" });
+await session.addFeatures([{ id: "gears_sun", type: "gear", module: 2, teeth: 18, width: 10 }]);
+await session.finish();
+```
+Another session's part is refused (`CadError` code `part_owned`). See
+[../docs/sub-agents.md](../docs/sub-agents.md). `client.callTool(name, args)` reaches any other tool.
+
 ## Errors
 A failing build is still saved: look at `state.build`, then fix or `undo`.
 Other failures throw `CadError` with `status`, `code`, `message` and `hint`.

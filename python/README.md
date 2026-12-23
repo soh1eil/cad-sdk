@@ -54,6 +54,23 @@ if state.building:
 `render`, `geometry` and `export` wait by themselves. Both give up after `build_timeout` seconds
 (default 1800, an argument of `Client`) with `TimeoutError`; the build goes on and you can ask again.
 
+## STEP files
+```python
+file_id = client.upload_file(project.id, "part.step")          # up to 20 MB
+result = client.import_file(project.id, file_id, "rebuild")    # or "exact"; waits until done
+print(result.report.get("bodies"))                             # how much is editable
+client.apply_changes(project.id, result.ops())                 # nothing is added until you do this
+```
+Foreign files often stay partly not editable.
+
+## Work sessions (several agents)
+```python
+with client.start_work(project.id, worker="gears", part="gear train") as session:
+    state = session.add_features({"id": "gears_sun", "type": "gear", "module": 2, "teeth": 18, "width": 10})
+```
+Another session's part is refused (`CadError` code `part_owned`). See
+[../docs/sub-agents.md](../docs/sub-agents.md). `client.call_tool(name, arguments)` reaches any other tool.
+
 ## Errors
 A failing build is still saved: look at `state.ok` and `state.errors`, then fix or `undo`.
 Other failures raise `CadError` with `status`, `code`, `message` and `hint`.

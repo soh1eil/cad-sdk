@@ -70,12 +70,47 @@ export async function startMock() {
   const sockets = new Set<Duplex>();
   const control = { rateLimitNext: 0, longReport: false, busy: 0, requests: [] as string[] };
   let count = 0;
+  let url = "";
+  const sessions = new Map<string, any>();
+  const uploads: string[] = [];
+  let imports = 0;
+
+  const tool = (name: string, args: any): any => {
+    const p = projects.get(args.project_id);
+    if (!p) throw new Error("not_found");
+    if (name === "upload_file") return { upload_url: `${url}/api/upload/once` };
+    if (name === "import_file") {
+      return ++imports % 2
+        ? { status: "running" }
+        : { status: "done", features: [{ id: "imp1", type: "imported", sha256: "0".repeat(64) }], parameters: [], report: {} };
+    }
+    if (name === "start_work") {
+      if ([...sessions.values()].some((s) => s.part === args.part)) throw new Error("part_taken");
+      const id = `w_${sessions.size + 1}`;
+      sessions.set(id, args);
+      return { session_id: id };
+    }
+    if (!sessions.has(args.session_id)) throw new Error("invalid");
+    if (name === "finish_work") return void sessions.delete(args.session_id), {};
+    if (name === "apply_changes") apply(p, args.ops);
+    else if (name === "undo") {
+      p.history.pop();
+      p.version++;
+    }
+    return { version: p.version };
+  };
 
   const server = createServer(async (request, response) => {
     let raw = "";
     for await (const chunk of request) raw += chunk;
+    if (request.url === "/api/upload/once") { // the address itself is the permission
+      if (request.headers.authorization) return void response.writeHead(400).end();
+      uploads.push(raw);
+      response.writeHead(201);
+      return void response.end(JSON.stringify({ file_id: "f".repeat(64) }));
+    }
     const body = raw ? JSON.parse(raw) : {};
-    const url = new URL(request.url ?? "/", "http://mock");
+    const url_ = new URL(request.url ?? "/", "http://mock");
     control.requests.push(`${request.method} ${request.url}`);
 
     const reply = (status: number, value: unknown, headers: Record<string, string> = {}) => {
@@ -89,7 +124,17 @@ export async function startMock() {
       control.rateLimitNext--;
       return reply(429, { error: { code: "rate_limited", message: "slow down" } }, { "retry-after": "0.05" });
     }
-    const [, , , id, action, format, tail] = url.pathname.split("/"); // /api/projects/<id>/<action>
+    if (url_.pathname === "/mcp") {
+      let result: unknown;
+      try {
+        result = { structuredContent: tool(body.params.name, body.params.arguments), isError: false };
+      } catch (error) {
+        const text = JSON.stringify({ error: { code: (error as Error).message, message: "refused", hint: "mock" } });
+        result = { content: [{ type: "text", text }], isError: true };
+      }
+      return reply(200, { jsonrpc: "2.0", id: body.id, result });
+    }
+    const [, , , id, action, format, tail] = url_.pathname.split("/"); // /api/projects/<id>/<action>
     if (!id) {
       if (request.method === "GET") return reply(200, { projects: [...projects.values()].map(view) });
       const project = { id: `p_${++count}`, name: body.name, version: 1, redo: [], history: [{ schema: 1, units: "mm", parameters: [], features: [] }] };
@@ -151,8 +196,11 @@ export async function startMock() {
   });
 
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    url,
+    uploads,
+    sessions,
     control,
     async stop() {
       for (const socket of sockets) socket.destroy();

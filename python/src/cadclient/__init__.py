@@ -1,7 +1,9 @@
 """Client for the CAD platform: build parametric parts from your own program."""
 from . import ops
 from .client import DEFAULT_URL, CadError, Client
-from .models import Build, Export, FeatureStatus, Project, State
+from .models import Build, Export, FeatureStatus, Imported, Project, State
+from .sessions import WorkSession
 
-__all__ = ["DEFAULT_URL", "Build", "CadError", "Client", "Export", "FeatureStatus", "Project", "State", "ops"]
-__version__ = "0.1.1"
+__all__ = ["DEFAULT_URL", "Build", "CadError", "Client", "Export", "FeatureStatus", "Imported", "Project", "State",
+           "WorkSession", "ops"]
+__version__ = "0.1.2"

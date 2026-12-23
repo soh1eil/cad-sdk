@@ -25,6 +25,40 @@ class Mock:
         self.long_report = False
         self.busy = 0  # how many answers still say "building"
         self._count = 0
+        self.url = ""
+        self.sessions: dict[str, dict] = {}
+        self.uploads: list[bytes] = []
+        self.imports = 0
+
+    def tool(self, name: str, args: dict) -> dict:
+        p = self.projects.get(args.get("project_id", ""))
+        if p is None:
+            raise LookupError("not_found")
+        if name == "upload_file":
+            return {"upload_url": f"{self.url}/api/upload/once"}
+        if name == "import_file":
+            self.imports += 1
+            if self.imports % 2:
+                return {"status": "running"}
+            return {"status": "done", "features": [{"id": "imp1", "type": "imported", "sha256": "0" * 64}],
+                    "parameters": [], "report": {}}
+        if name == "start_work":
+            if any(s.get("part") == args.get("part") for s in self.sessions.values()):
+                raise LookupError("part_taken")
+            sid = f"w_{len(self.sessions) + 1}"
+            self.sessions[sid] = args
+            return {"session_id": sid}
+        if args["session_id"] not in self.sessions:
+            raise LookupError("invalid")
+        if name == "finish_work":
+            del self.sessions[args["session_id"]]
+            return {}
+        if name == "apply_changes":
+            self.apply(p, args["ops"])
+        elif name == "undo":
+            p["history"].pop()
+            p["version"] += 1
+        return {"version": p["version"]}
 
     def create(self, name: str) -> dict:
         self._count += 1
@@ -100,13 +134,26 @@ class Handler(BaseHTTPRequestHandler):
         mock = self.mock
         url = urllib.parse.urlsplit(self.path)
         length = int(self.headers.get("Content-Length") or 0)
-        body = json.loads(self.rfile.read(length)) if length else {}
+        raw = self.rfile.read(length) if length else b""
+        if url.path == "/api/upload/once":  # the address itself is the permission
+            assert not self.headers.get("Authorization")
+            mock.uploads.append(raw)
+            return self.reply(201, {"file_id": "f" * 64, "size_bytes": len(raw)})
+        body = json.loads(raw) if raw else {}
         mock.requests.append((self.command, self.path))
         if self.headers.get("Authorization") != f"Bearer {TOKEN}":
             return self.fail(401, "unauthorized", "unknown or revoked token")
         if mock.rate_limit_next:
             mock.rate_limit_next -= 1
             return self.reply(429, {"error": {"code": "rate_limited", "message": "slow down"}}, {"Retry-After": "0.05"})
+        if url.path == "/mcp":
+            call = body["params"]
+            try:
+                result = {"structuredContent": mock.tool(call["name"], call["arguments"]), "isError": False}
+            except LookupError as e:
+                text = json.dumps({"error": {"code": e.args[0], "message": "refused", "hint": "mock"}})
+                result = {"content": [{"type": "text", "text": text}], "isError": True}
+            return self.reply(200, {"jsonrpc": "2.0", "id": body["id"], "result": result})
         parts = url.path.strip("/").split("/")[1:]  # after "api"
         if parts == ["projects"]:
             if self.command == "GET":
@@ -169,4 +216,5 @@ def start() -> tuple[Mock, str, ThreadingHTTPServer]:
     handler = type("BoundHandler", (Handler,), {"mock": mock})
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    mock.url = f"http://127.0.0.1:{server.server_address[1]}"
     return mock, f"http://127.0.0.1:{server.server_address[1]}", server

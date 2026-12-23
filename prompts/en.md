@@ -36,7 +36,26 @@ Design a two-stage spur gear reducer of about 12:1 for a 12 V gear motor, to be 
 First write down the plan: ratios and tooth counts for both stages, module, centre distances, shaft and
 bearing sizes, and how the housing splits. Wait for my OK.
 A reply "running" is not an error: call wait_for_build instead of sending the change again.
-Then build it one body at a time: gears, shafts, housing base, cover. Compute involute outlines, phase the
-teeth so they mesh, keep every part a separate body, keep 0.2 mm clearance, and after each part tell me the
+Then build it one body at a time: gears, shafts, housing base, cover. Use gear features, set their
+phases so they mesh, keep every part a separate body, keep 0.2 mm clearance, and after each part tell me the
 body count and show a picture. Finally list what you assumed and what still needs checking, including strength.
+```
+
+## Gears, sheet metal, frames
+```
+Make a helical gear pair, module 2, 18 and 36 teeth, 20 degree helix, 12 mm wide, on parallel shafts, meshing.
+Show me a top view where the teeth meet.
+```
+```
+Make a 1.5 mm steel sheet bracket, 100 x 60 base with a 25 mm flange, show the problems list if any, and export
+the DXF.
+```
+```
+Make a welded frame 500 x 300 from 40 x 40 x 3 square tube.
+```
+
+## From a STEP file
+```
+Upload this STEP file, import it with mode "rebuild", tell me how much is editable, then add it to the model
+and make the plate 2 mm thicker.
 ```

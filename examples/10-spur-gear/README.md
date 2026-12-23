@@ -2,18 +2,16 @@
 
 ![Spur gear](picture.png)
 
-Module 2, 24 teeth, 20 degree pressure angle, with hub, bore and keyway. `make.py` computes the outline; each flank is a three-point arc through the involute, so it is not a manufacturing-grade profile.
+Module 2, 24 teeth, 20 degree pressure angle: one `gear` feature (a true involute, with 0.05 mm backlash), plus a hub, bore and keyway. Module, tooth count and width are parameters. No strength calculation was done.
 
-Bodies: 1. Bounding box: 52 x 52 x 21 mm. Volume: 24071 mm3.
-
-The document is generated: run `python make.py` here after changing it.
+Bodies: 1. Bounding box: 52 x 52 x 21 mm. Volume: 24348 mm3.
 
 ## Prompt
-Make a spur gear, module 2, 24 teeth, 20 degree pressure angle, involute profile, 12 mm face width, with a 28 mm hub 9 mm high, a 12 mm bore and a 4 mm keyway. Compute the tooth outline as one sketch path.
+Make a spur gear, module 2, 24 teeth, 20 degree pressure angle, involute profile, 12 mm face width, with a 28 mm hub 9 mm high, a 12 mm bore and a 4 mm keyway. Use the gear feature and keep module and tooth count as parameters.
 
 <div dir="rtl">
 
-یک چرخ‌دندهٔ ساده با مدول ۲، ۲۴ دندانه، زاویهٔ فشار ۲۰ درجه و پروفیل اینولوت بساز: پهنای دنده ۱۲، توپی ۲۸ به ارتفاع ۹، سوراخ ۱۲ با جای خار ۴. خط دور دندانه‌ها را در یک اسکچ حساب کن.
+یک چرخ‌دندهٔ ساده با مدول ۲، ۲۴ دندانه، زاویهٔ فشار ۲۰ درجه و پروفیل اینولوت بساز: پهنای دنده ۱۲، توپی ۲۸ به ارتفاع ۹، سوراخ ۱۲ با جای خار ۴. از فیچر چرخ‌دنده استفاده کن و مدول و تعداد دندانه پارامتر باشند.
 
 </div>
 

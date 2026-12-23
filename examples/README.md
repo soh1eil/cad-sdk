@@ -16,6 +16,7 @@ an explanation and a prompt in English and Persian.
 | [Hinge with pin](09-hinge/) | 3 | 72.2 x 64 x 12 |
 | [Spur gear](10-spur-gear/) | 1 | 52 x 52 x 21 |
 | [Planetary gear set, 4 : 1](11-planetary-gearbox/) | 6 | 102 x 102 x 32 |
+| [STEP file turned into an editable part](12-step-to-editable/) | 1 | 90 x 60 x 24 |
 
 Every `part.json` was built on the live platform on 2026-12-23: the build succeeded, the solid was valid
 and the exported STEP passed the platform's own re-import check. The files have not been opened in
@@ -30,5 +31,7 @@ pip install -e python
 export CAD_MCP_URL=...                       # your private link from the Agents page
 python examples/build.py 03-pipe-flange      # keeps the project so you can look at it
 python examples/build.py --all --delete      # build everything, then clean up
+python examples/step_to_part.py              # upload a STEP file and rebuild it
+python examples/sub_agents.py                # two workers on one project
 ```
 The TypeScript equivalent is `npm run example:part -- 03-pipe-flange` in [`typescript/`](../typescript).

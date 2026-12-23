@@ -81,6 +81,28 @@ class State:
 
 
 @dataclass(frozen=True)
+class Imported:
+    """What `Client.import_file` read from a STEP file."""
+
+    file_id: str
+    mode: str
+    features: list[dict[str, Any]]
+    parameters: list[dict[str, Any]]
+    report: dict[str, Any]
+    """For "rebuild", report["bodies"] says per body what is editable: "status",
+    "editable_faces", "faces", "editable_face_share"."""
+
+    def ops(self) -> list[dict[str, Any]]:
+        """Operations for `apply_changes` that add the result to a project."""
+        parameters = [{"op": "set_parameters", "parameters": self.parameters}] if self.parameters else []
+        return [*parameters, {"op": "add_features", "features": self.features}]
+
+    def document(self) -> dict[str, Any]:
+        """The result as a document of its own, for `ops.set_document`."""
+        return {"schema": 1, "units": "mm", "parameters": self.parameters, "features": self.features}
+
+
+@dataclass(frozen=True)
 class Export:
     filename: str
     mime: str

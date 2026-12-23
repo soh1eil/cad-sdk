@@ -1,0 +1,201 @@
+{
+ "schema": 1,
+ "units": "mm",
+ "parameters": [
+  {
+   "name": "base_w",
+   "value": 90,
+   "label": "طول پایه"
+  },
+  {
+   "name": "base_h",
+   "value": 60,
+   "label": "عرض پایه"
+  },
+  {
+   "name": "corner_r",
+   "value": 8,
+   "label": "شعاع گوشه"
+  },
+  {
+   "name": "bore_d",
+   "value": 6.8,
+   "label": "قطر داخلی"
+  },
+  {
+   "name": "bore_d_2",
+   "value": 16,
+   "label": "قطر داخلی 2"
+  },
+  {
+   "name": "base_t",
+   "value": 10,
+   "label": "ضخامت پایه"
+  },
+  {
+   "name": "boss_d",
+   "value": 36,
+   "label": "قطر برجستگی"
+  },
+  {
+   "name": "boss_t",
+   "value": 8,
+   "label": "ارتفاع برجستگی"
+  },
+  {
+   "name": "bore_d_3",
+   "value": 24,
+   "label": "قطر داخلی 3"
+  },
+  {
+   "name": "boss_t_2",
+   "value": 6,
+   "label": "ارتفاع برجستگی 2"
+  }
+ ],
+ "features": [
+  {
+   "id": "sk1",
+   "type": "sketch",
+   "name": "Base sketch",
+   "plane": "XY",
+   "entities": [
+    {
+     "kind": "rect",
+     "at": [
+      0,
+      0
+     ],
+     "w": "base_w",
+     "h": "base_h",
+     "r": "corner_r"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      -32,
+      -18
+     ],
+     "d": "bore_d",
+     "mode": "subtract"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      32,
+      -18
+     ],
+     "d": "bore_d",
+     "mode": "subtract"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      -32,
+      18
+     ],
+     "d": "bore_d",
+     "mode": "subtract"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "bore_d_2",
+     "mode": "subtract"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      32,
+      18
+     ],
+     "d": "bore_d",
+     "mode": "subtract"
+    }
+   ]
+  },
+  {
+   "type": "extrude",
+   "operation": "new",
+   "distance": "base_t",
+   "id": "base1",
+   "sketch": "sk1",
+   "name": "Base"
+  },
+  {
+   "id": "sk2",
+   "type": "sketch",
+   "name": "Boss sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "base_t"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "boss_d"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "bore_d_2",
+     "mode": "subtract"
+    }
+   ]
+  },
+  {
+   "type": "extrude",
+   "operation": "add",
+   "distance": "boss_t",
+   "id": "boss1",
+   "sketch": "sk2",
+   "name": "Boss"
+  },
+  {
+   "id": "sk3",
+   "type": "sketch",
+   "name": "Boss sketch",
+   "plane": {
+    "base": "XY",
+    "offset": "base_t + boss_t"
+   },
+   "entities": [
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "boss_d"
+    },
+    {
+     "kind": "circle",
+     "at": [
+      0,
+      0
+     ],
+     "d": "bore_d_3",
+     "mode": "subtract"
+    }
+   ]
+  },
+  {
+   "type": "extrude",
+   "operation": "add",
+   "distance": "boss_t_2",
+   "id": "boss2",
+   "sketch": "sk3",
+   "name": "Boss"
+  }
+ ]
+}

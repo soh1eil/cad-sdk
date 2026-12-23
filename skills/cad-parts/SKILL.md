@@ -1,6 +1,6 @@
 ---
 name: cad-parts
-description: Design parametric mechanical parts on the CAD platform at cad.soheil-dev.ir through its MCP tools. Use when the user asks to design, change, check or export a part, bracket, flange, enclosure, shaft, gear or assembly with the cad tools (create_project, add_features, render_view, export_model).
+description: Design parametric mechanical parts on the CAD platform at cad.soheil-dev.ir through its MCP tools. Use when the user asks to design, change, check or export a part, bracket, flange, enclosure, shaft, gear, spring, thread, frame or sheet metal part, or turn a STEP file into an editable model, with the cad tools (create_project, add_features, render_view, export_model).
 license: MIT
 ---
 
@@ -41,10 +41,27 @@ This needs the platform's MCP server to be connected. If its tools are missing, 
 - The body count does not prove the parts do not overlap. Look at section views where they meet.
 
 ## Gears
-There is no gear feature in the guide: compute the involute outline yourself and draw it as one `path`
-with three-point arcs. Check module and tooth counts first (ring = sun + 2 x planet; (sun + ring)
-divisible by the number of planets) and phase each gear so teeth meet gaps. Say that the profile is
-approximate.
+Use the `gear` feature (true involute; external or `"kind": "internal"`, `helix_angle` for helical); do not
+draw teeth yourself. Meshing gears need the same module and pressure angle, the right centre distance and
+the right `phase`; `get_guide` gives the formulas. Planetary: ring = sun + 2 x planet, and (sun + ring)
+divisible by the number of planets. A little `backlash` (0.05 to 0.1 mm) keeps them apart. An involute
+shape is not a strength check.
+
+## Other ready feature types
+Springs, threads, welded frames, constrained sketches (`csketch`, give relations and dimensions) and sheet
+metal (`sheet_base`, `sheet_flange`, ...) have their own types: read their entry in `get_guide` before use.
+
+## STEP files
+`upload_file` without content returns a one-time upload address; POST the raw bytes there (up to 20 MB).
+Sending the file as base64 only works for small files (about 3 MB). Then `import_file`: `exact` keeps the
+bodies as they are, `rebuild` tries to make them editable. Repeat the call while status is `running`.
+Nothing is in the model until you add the returned parameters and features. Tell the person how much is
+editable; never call a partial rebuild complete.
+
+## Sub-agents
+Fix shared parameters and interfaces first. Each worker calls `start_work` with its own `worker` and
+`part`, passes `session_id` on every change, prefixes its feature ids and calls `finish_work`. Use `force`
+only by agreement. If a call answers `stopped_by_user`, stop and tell the person.
 
 ## Long builds
 A reply with `build: "running"` is not a failure: the change is saved and the engine is still working.

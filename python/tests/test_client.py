@@ -144,3 +144,28 @@ def test_build_timeout(mock):
         client.render(pid)
     with pytest.raises(TimeoutError):
         client.wait_for_build(pid)
+
+
+def test_upload_and_import(mock, client, tmp_path):
+    pid = client.create_project("imp").id
+    (tmp_path / "a.step").write_bytes(b"ISO-10303-21;\n")
+    file_id = client.upload_file(pid, tmp_path / "a.step")
+    assert mock.uploads == [b"ISO-10303-21;\n"] and len(file_id) == 64
+    result = client.import_file(pid, file_id, "rebuild")
+    assert mock.imports == 2 and result.features[0]["type"] == "imported"
+    assert [o["op"] for o in result.ops()] == ["add_features"]
+    state = client.apply_changes(pid, [ops.set_document(result.document())])
+    assert state.doc["features"][0]["id"] == "imp1"
+
+
+def test_work_sessions(mock, client):
+    pid = client.create_project("team").id
+    with client.start_work(pid, worker="a", part="base") as session:
+        assert session.add_features(*BOX).version == 2
+        assert session.undo().doc["features"] == []
+        with pytest.raises(CadError) as taken:
+            client.start_work(pid, worker="b", part="base")
+        assert taken.value.code == "part_taken"
+    assert mock.sessions == {}
+    with pytest.raises(CadError):
+        session.add_features(*BOX)

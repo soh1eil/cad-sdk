@@ -110,6 +110,19 @@ export interface Geometry {
   edges: Array<{ id: number; type: string; length: number; center: number[]; axis?: number[]; radius?: number; faces: number[]; features: string[] }>;
 }
 
+/** What `importFile` read from a STEP file. */
+export interface Imported {
+  fileId: string;
+  mode: "exact" | "rebuild";
+  features: Feature[];
+  parameters: Parameter[];
+  /** For "rebuild", `bodies` says per body what is editable. */
+  report: {
+    bodies?: Array<{ status: string; editable_faces: number; faces: number; editable_face_share: number; [field: string]: unknown }>;
+    [field: string]: unknown;
+  };
+}
+
 export interface Export {
   filename: string;
   mime: string;

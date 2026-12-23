@@ -3,6 +3,7 @@
 It creates one project, checks the build and the STEP file, and deletes that project.
 """
 import os
+from pathlib import Path
 
 import pytest
 
@@ -28,5 +29,19 @@ def test_build_render_export(tmp_path):
         assert client.render(project.id, width=320, height=240).startswith(b"\x89PNG")
         export = client.export_to_file(project.id, "step", tmp_path)
         assert export.report["ok"] and export.path.read_bytes().startswith(b"ISO-10303-21")
+    finally:
+        client.delete_project(project.id)
+
+
+def test_upload_import_and_session():
+    client = Client.from_mcp_url(os.environ["CAD_MCP_URL"])
+    step = Path(__file__).resolve().parents[2] / "examples" / "12-step-to-editable" / "boss-plate.step"
+    project = client.create_project("sdk live test")
+    try:
+        result = client.import_file(project.id, client.upload_file(project.id, step))
+        with client.start_work(project.id, worker="test", part="plate") as session:
+            state = session.apply_changes(result.ops())
+        assert state.ok, state.errors
+        assert state.build.props["volume_mm3"] == pytest.approx(59914.8, abs=1)
     finally:
         client.delete_project(project.id)

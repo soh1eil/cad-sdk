@@ -11,7 +11,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .models import Export, Project, State
+from .models import Export, Imported, Project, State
+from .sessions import WorkSession
 
 DEFAULT_URL = "https://api.cad.soheil-dev.ir"
 
@@ -219,6 +220,71 @@ class Client:
             target = target / result.filename
         target.write_bytes(result.data)
         return replace(result, path=target)
+
+    # -- tools of the MCP endpoint ------------------------------------------
+    def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Calls one of the platform's MCP tools and returns its structured answer.
+
+        The methods below use it; it is public for tools this client has no method for.
+        A tool's refusal raises CadError with the tool's `code` and `hint`.
+        """
+        answer = self._json("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                             "params": {"name": name, "arguments": arguments or {}}})
+        if "error" in answer:
+            raise CadError(200, "rpc_error", str(answer["error"].get("message", "the call failed")))
+        result = answer["result"]
+        if result.get("isError"):
+            error = json.loads(result["content"][0]["text"])["error"]
+            raise CadError(200, error["code"], error["message"], error.get("hint", ""))
+        return result.get("structuredContent") or {}
+
+    def upload_file(self, project_id: str, source: str | Path | bytes) -> str:
+        """Stores a STEP file (a path, or its bytes) with the project and returns its file_id.
+
+        The bytes go to a one-time upload address; the server takes up to 20 MB.
+        """
+        data = source if isinstance(source, bytes) else Path(source).read_bytes()
+        url = self.call_tool("upload_file", {"project_id": project_id})["upload_url"]
+        if not url.startswith(self.base_url + "/"):
+            raise CadError(200, "bad_upload_url", "the upload address is not on the server")
+        request = urllib.request.Request(url, data=data, method="POST",
+                                         headers={"Content-Type": "application/octet-stream"})
+        try:
+            with _OPENER.open(request, timeout=max(self.timeout, 300)) as response:
+                return json.loads(response.read())["file_id"]
+        except urllib.error.HTTPError as e:
+            raise _error(e.code, e.read()) from None
+
+    def import_file(self, project_id: str, file_id: str, mode: str = "exact", *,
+                    timeout: float | None = None) -> Imported:
+        """Reads an uploaded STEP file, waiting until the server has finished.
+
+        mode "exact" keeps the bodies as they are ("imported" features); "rebuild"
+        tries to make an editable model and reports how far it got. Nothing is added
+        to the project: pass `result.ops()` to `apply_changes` yourself.
+        """
+        deadline = time.monotonic() + (self.build_timeout if timeout is None else timeout)
+        arguments = {"project_id": project_id, "file_id": file_id, "mode": mode}
+        while True:
+            answer = self.call_tool("import_file", arguments)
+            if answer.get("status") == "done":
+                return Imported(file_id, mode, answer.get("features") or [], answer.get("parameters") or [],
+                                answer.get("report") or {})
+            if answer.get("status") != "running":
+                raise CadError(200, "import_failed", str(answer.get("error") or answer.get("status")))
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"the import of {file_id} was not finished in time")
+            time.sleep(3.0)
+
+    def start_work(self, project_id: str, *, worker: str | None = None, part: str | None = None,
+                   note: str | None = None) -> WorkSession:
+        """Opens a work session. Use it as a context manager, or call `finish()`.
+
+        With several agents on one project give each its own `worker` and `part`.
+        """
+        arguments = {"project_id": project_id, "worker": worker, "part": part, "note": note}
+        answer = self.call_tool("start_work", {k: v for k, v in arguments.items() if v is not None})
+        return WorkSession(self, project_id, answer["session_id"])
 
     # -- live ---------------------------------------------------------------
     def events(self, project_id: str, *, timeout: float | None = None) -> EventStream:

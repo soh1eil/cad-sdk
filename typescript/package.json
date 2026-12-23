@@ -1,6 +1,6 @@
 {
   "name": "cadclient",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Typed client for the online CAD platform at cad.soheil-dev.ir",
   "license": "MIT",
   "private": true,
@@ -13,7 +13,9 @@
     "test": "npm run build && node --test dist/test/client.test.js",
     "test:live": "npm run build && node --test dist/test/live.test.js",
     "example": "npm run build && node dist/examples/bracket.js",
-    "example:part": "npm run build && node dist/examples/build.js"
+    "example:part": "npm run build && node dist/examples/build.js",
+    "example:step": "npm run build && node dist/examples/step-to-part.js",
+    "example:team": "npm run build && node dist/examples/sub-agents.js"
   },
   "devDependencies": {
     "@types/node": "^24",

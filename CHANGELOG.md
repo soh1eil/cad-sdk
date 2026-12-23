@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 (2026-12-23)
+- Both clients: upload a STEP file, import it (exact or rebuilt) with waiting, and work sessions for several
+  agents on one project; `call_tool` / `callTool` for any platform tool.
+- New examples: a STEP file turned into an editable part, and two workers on one project. The spur gear and
+  planetary examples now use the platform's `gear` feature.
+- New page on running several agents; docs and skill cover gears, springs, threads, frames, constrained
+  sketches, sheet metal and STEP import.
+
 ## 0.1.1 (2026-12-23)
 - Both clients handle long builds: a change may answer with build status `running` (not a failure), and
   `202` answers of render, geometry and export are asked again after `Retry-After`.

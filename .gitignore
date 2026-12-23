@@ -6,6 +6,7 @@ node_modules/
 dist/
 build-out/
 *.step
+!examples/**/*.step
 .env
 .mcp.json
 mcp.json
